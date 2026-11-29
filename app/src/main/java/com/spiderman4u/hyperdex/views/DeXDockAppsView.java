@@ -79,13 +79,13 @@ public class DeXDockAppsView extends HorizontalScrollView {
     private void init(Context context) {
         setHorizontalScrollBarEnabled(false);
         setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
-        setFillViewport(false);
+        setFillViewport(true);
         setClipChildren(true);
         setClipToPadding(true);
 
         appsContainer = new LinearLayout(context);
         appsContainer.setOrientation(LinearLayout.HORIZONTAL);
-        appsContainer.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        appsContainer.setGravity(Gravity.CENTER);
         appsContainer.setClipChildren(true);
         appsContainer.setClipToPadding(true);
         addView(appsContainer, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -95,6 +95,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
     }
 
     public void setHotSeatsInstance(Object hotSeats) {
+        if (mHotSeatsInstance == hotSeats) return;
         this.mHotSeatsInstance = hotSeats;
         mMainHandler.post(() -> reloadApps(getContext()));
     }
@@ -268,14 +269,14 @@ public class DeXDockAppsView extends HorizontalScrollView {
                         } else {
                             dot.setVisibility(View.VISIBLE);
                             ViewGroup.LayoutParams lp = dot.getLayoutParams();
-                            if (lp != null) {
-                                lp.width = dp(context, isFocused ? 16 : (isVisible ? 10 : 6));
-                                lp.height = dp(context, 3);
+                            int indicatorWidth = dp(context, isFocused ? 18 : (isVisible ? 11 : 4));
+                            if (lp != null && lp.width != indicatorWidth) {
+                                lp.width = indicatorWidth;
                                 dot.setLayoutParams(lp);
                             }
                             if (dot.getBackground() instanceof GradientDrawable) {
                                 GradientDrawable gd = (GradientDrawable) dot.getBackground();
-                                gd.setColor(isFocused ? Color.parseColor("#0A84FF") : Color.parseColor("#99E1E2E8"));
+                                gd.setColor(isFocused ? 0xFFABD9A7 : (isVisible ? 0xFFDBE6DE : 0xA6DBE6DE));
                             }
                         }
                     }
@@ -313,6 +314,8 @@ public class DeXDockAppsView extends HorizontalScrollView {
             }
         }
 
+        boolean showingPinned = false;
+        boolean separated = false;
         for (String pkg : displayList) {
             Drawable iconDrawable = null;
             try {
@@ -326,7 +329,18 @@ public class DeXDockAppsView extends HorizontalScrollView {
             boolean isVisible = mVisibleTaskPkgs.contains(pkg);
 
             View appItem = createAppIconView(context, pkg, iconDrawable, iconSizePx, barHeightPx, spacingPx, isPinned, isRunning, isFocused, isVisible);
+            if (!isPinned && showingPinned && !separated) {
+                View divider = new View(context);
+                divider.setBackgroundColor(0x42FFFFFF);
+                LinearLayout.LayoutParams dividerLayout =
+                        new LinearLayout.LayoutParams(dp(context, 1), dp(context, 20));
+                dividerLayout.setMarginStart(dp(context, 6));
+                dividerLayout.setMarginEnd(dp(context, 6));
+                appsContainer.addView(divider, dividerLayout);
+                separated = true;
+            }
             appsContainer.addView(appItem);
+            showingPinned |= isPinned;
         }
     }
 
@@ -391,7 +405,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
         View activeHighlight = new View(context);
         activeHighlight.setId(R.id.dex_app_highlight);
         GradientDrawable hiBg = new GradientDrawable();
-        hiBg.setColor(Color.parseColor("#1FFFFFFF"));
+        hiBg.setColor(0x30ABD9A7);
         hiBg.setCornerRadius(dp(context, 8));
         activeHighlight.setBackground(hiBg);
         activeHighlight.setVisibility(isFocused ? View.VISIBLE : View.INVISIBLE);
@@ -414,12 +428,12 @@ public class DeXDockAppsView extends HorizontalScrollView {
         View dot = new View(context);
         dot.setId(R.id.dex_running_dot);
         GradientDrawable dotBg = new GradientDrawable();
-        dotBg.setColor(isFocused ? Color.parseColor("#0A84FF") : Color.parseColor("#99E1E2E8"));
+        dotBg.setColor(isFocused ? 0xFFABD9A7 : (isVisible ? 0xFFDBE6DE : 0xA6DBE6DE));
         dotBg.setCornerRadius(dp(context, 1.5f));
         dot.setBackground(dotBg);
 
         FrameLayout.LayoutParams lpDot = new FrameLayout.LayoutParams(
-                dp(context, isFocused ? 16 : (isVisible ? 10 : 6)),
+                dp(context, isFocused ? 18 : (isVisible ? 11 : 4)),
                 dp(context, 3)
         );
         lpDot.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;

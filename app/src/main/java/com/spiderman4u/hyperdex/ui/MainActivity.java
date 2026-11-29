@@ -1,6 +1,10 @@
 package com.spiderman4u.hyperdex.ui;
 
 import android.os.Bundle;
+import android.content.Intent;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.drawable.Icon;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -90,6 +94,25 @@ public class MainActivity extends AppCompatActivity {
 
         loadPreferences();
         setupListeners();
+
+        ReleaseUpdates updates = new ReleaseUpdates(this, getCurrentVersionName());
+        findViewById(R.id.btn_check_updates).setOnClickListener(view -> updates.check(true));
+        findViewById(R.id.btn_pin_home).setOnClickListener(view -> pinHomeShortcut());
+        if (savedInstanceState == null) updates.check(false);
+    }
+
+    private void pinHomeShortcut() {
+        ShortcutManager shortcuts = getSystemService(ShortcutManager.class);
+        if (shortcuts != null && shortcuts.isRequestPinShortcutSupported()) {
+            ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "hyperdex-settings")
+                    .setShortLabel(getString(R.string.app_name))
+                    .setIcon(Icon.createWithResource(this, R.drawable.ic_hyperdex_logo))
+                    .setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_VIEW))
+                    .build();
+            if (shortcuts.requestPinShortcut(shortcut, null)) return;
+        }
+        Toast.makeText(this, "This launcher cannot pin a shortcut in the current mode.",
+                Toast.LENGTH_LONG).show();
     }
 
     private void loadPreferences() {

@@ -30,6 +30,7 @@ public class DeXNavButtonsView extends LinearLayout {
     private ImageView btnBack;
     private ImageView btnSearch;
     private ImageView btnApps;
+    private View appGridDivider;
 
     public DeXNavButtonsView(Context context) {
         super(context);
@@ -58,7 +59,6 @@ public class DeXNavButtonsView extends LinearLayout {
             bounce(v);
             sendNavAction(context, "recents");
         });
-        addView(btnRecents);
 
         // 2. Home Button [ ◯ ]
         btnHome = createIconButton(context, btnSize, iconPadding);
@@ -66,10 +66,8 @@ public class DeXNavButtonsView extends LinearLayout {
         btnHome.setImageDrawable(DeXVectorDrawables.createHomeDrawable(iconColor));
         btnHome.setOnClickListener(v -> {
             bounce(v);
-            sendNavAction(context, "home");
             triggerHome(context);
         });
-        addView(btnHome);
 
         // 3. Back Button [ < ]
         btnBack = createIconButton(context, btnSize, iconPadding);
@@ -79,7 +77,6 @@ public class DeXNavButtonsView extends LinearLayout {
             bounce(v);
             sendNavAction(context, "back");
         });
-        addView(btnBack);
 
         // 4. Search Button [ Q ]
         btnSearch = createIconButton(context, btnSize, iconPadding);
@@ -89,7 +86,6 @@ public class DeXNavButtonsView extends LinearLayout {
             bounce(v);
             triggerSearch(context);
         });
-        addView(btnSearch);
 
         // 5. Apps Drawer Button [ ::: ]
         btnApps = createIconButton(context, btnSize, iconPadding);
@@ -99,7 +95,22 @@ public class DeXNavButtonsView extends LinearLayout {
             bounce(v);
             toggleAppDrawer(context);
         });
+
+        btnApps.setContentDescription("App grid");
+        btnSearch.setContentDescription("Search apps");
+        btnRecents.setContentDescription("Recent apps");
+        btnHome.setContentDescription("Home");
+        btnBack.setContentDescription("Back");
         addView(btnApps);
+        appGridDivider = new View(context);
+        appGridDivider.setBackgroundColor(0x42FFFFFF);
+        LayoutParams dividerLayout = new LayoutParams(dp(1), dp(18));
+        dividerLayout.setMargins(dp(3), 0, dp(3), 0);
+        addView(appGridDivider, dividerLayout);
+        addView(btnSearch);
+        addView(btnRecents);
+        addView(btnHome);
+        addView(btnBack);
 
         updateVisibilityConfig(context);
     }
@@ -107,10 +118,10 @@ public class DeXNavButtonsView extends LinearLayout {
     private void bounce(View v) {
         if (v == null) return;
         v.animate().cancel();
-        v.animate().scaleX(0.86f).scaleY(0.86f).setDuration(80).withEndAction(() ->
-                v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(150)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start()
-        ).start();
+        v.setScaleX(0.9f);
+        v.setScaleY(0.9f);
+        v.animate().scaleX(1f).scaleY(1f).setDuration(150)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
     public void updateVisibilityConfig(Context context) {
@@ -123,6 +134,7 @@ public class DeXNavButtonsView extends LinearLayout {
         if (btnBack != null) btnBack.setVisibility(showNav ? VISIBLE : GONE);
         if (btnSearch != null) btnSearch.setVisibility(showSearch ? VISIBLE : GONE);
         if (btnApps != null) btnApps.setVisibility(showApps ? VISIBLE : GONE);
+        appGridDivider.setVisibility(showApps && (showSearch || showNav) ? VISIBLE : GONE);
     }
 
     private ImageView createIconButton(Context context, int size, int padding) {

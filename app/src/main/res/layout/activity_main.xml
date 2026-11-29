@@ -8,6 +8,8 @@
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="30sp" android:id="@+id/tv_mode_title" android:textColor="#263925" android:fontFamily="serif" android:layout_marginTop="8dp" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="15sp" android:id="@+id/tv_mode_desc" android:textColor="#4E5449" android:layout_marginTop="6dp" />
         <com.google.android.material.materialswitch.MaterialSwitch android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/switch_main_mode" android:text="Use Classic DeX" android:minHeight="56dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_pin_home" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Add to Home screen" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_check_updates" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Check for updates" />
       </LinearLayout>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:paddingTop="24dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Desktop controls" android:textSize="24sp" android:fontFamily="serif" android:textColor="#283927" />
@@ -46,7 +48,7 @@
         <SeekBar android:layout_width="match_parent" android:layout_height="48dp" android:id="@+id/seek_taskbar_offset" android:contentDescription="Bottom offset" />
         <com.google.android.material.button.MaterialButton android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/btn_reset_defaults" android:text="Reset taskbar sizing" />
         <com.google.android.material.button.MaterialButton android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/btn_restart" android:text="Restart Launcher and System UI" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="13sp" android:id="@+id/tv_footer_credit" android:textColor="#51584E" />
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="13sp" android:id="@+id/tv_footer_credit" android:textColor="#51584E" />
       </LinearLayout>
     </LinearLayout>
   </LinearLayout>

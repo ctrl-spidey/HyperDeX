@@ -1,5 +1,6 @@
 package com.spiderman4u.hyperdex.hooks;
 
+import android.app.ActivityOptions;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -50,6 +51,8 @@ public class LauncherDockHook {
     private static View sLaptopOverlayRootView = null;
     private static boolean sObserverRegistered = false;
     private static boolean sAllAppsOverlayExpanded;
+    private static long sDrawerLaunchDeadline;
+    private static final Map<View, float[]> sDesktopPages = new WeakHashMap<>();
 
     private static final Map<View, float[]> sStockVisibility = new WeakHashMap<>();
     private static final Map<View, WindowManager.LayoutParams> sStockWindowParams = new WeakHashMap<>();
@@ -95,6 +98,7 @@ public class LauncherDockHook {
         hookHotSeats(lpparam);
         hookHotSeatsListContent(lpparam);
         hookDeviceConfig(lpparam);
+        hookDesktopWorkspace(lpparam);
         hookLaptopDockController(lpparam);
         hookLaptopModeController(lpparam);
         hookDockContainerViews(lpparam);
@@ -288,6 +292,82 @@ public class LauncherDockHook {
         } catch (Throwable t) {
             XposedBridge.log(TAG + "Failed hooking HotSeatsListContent: " + t);
         }
+    }
+
+    private static void hookDesktopWorkspace(XC_LoadPackage.LoadPackageParam lpparam) {
+        Class<?> cellLayout = XposedHelpers.findClassIfExists(
+                "com.miui.home.launcher.CellLayout", lpparam.classLoader);
+        Class<?> workspace = XposedHelpers.findClassIfExists(
+                "com.miui.home.launcher.Workspace", lpparam.classLoader);
+        if (cellLayout == null || workspace == null) return;
+
+        XposedBridge.hookAllMethods(cellLayout, "onLayout", new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                View page = (View) param.thisObject;
+                ViewParent screen = page.getParent();
+                if (!(screen instanceof View) || !workspace.isInstance(screen.getParent())) return;
+                sDesktopPages.putIfAbsent(page, null);
+                updateDesktopPage(page);
+            }
+        });
+
+        XposedBridge.hookAllMethods(cellLayout, "setEditMode", new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam param) {
+                if (Boolean.TRUE.equals(param.args[0])) restoreDesktopPage((View) param.thisObject);
+            }
+
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                View page = (View) param.thisObject;
+                if (!Boolean.TRUE.equals(param.args[0]) && sDesktopPages.containsKey(page)) {
+                    page.post(() -> updateDesktopPage(page));
+                }
+            }
+        });
+    }
+
+    private static void updateDesktopPages() {
+        for (View page : new java.util.ArrayList<>(sDesktopPages.keySet())) {
+            if (page != null && page.isAttachedToWindow()) updateDesktopPage(page);
+        }
+    }
+
+    private static void updateDesktopPage(View page) {
+        Context context = page.getContext();
+        if (!ConfigManager.shouldApplyDeXTaskbar(context)
+                || Boolean.TRUE.equals(XposedHelpers.callMethod(page, "isInEditMode"))) {
+            restoreDesktopPage(page);
+            return;
+        }
+
+        int[] firstCell = new int[2];
+        XposedHelpers.callMethod(page, "cellToPoint", 0, 0, firstCell);
+        if (sDesktopPages.get(page) == null) {
+            sDesktopPages.put(page, new float[]{page.getScaleX(), page.getScaleY(),
+                    page.getPivotX(), page.getPivotY(), page.getTranslationX(), page.getTranslationY()});
+        }
+        float scale = 0.72f;
+        page.setPivotX(0f);
+        page.setPivotY(0f);
+        page.setScaleX(scale);
+        page.setScaleY(scale);
+        page.setTranslationX(dp(context, 20) - page.getLeft() - firstCell[0] * scale);
+        page.setTranslationY(dp(context, 26) - page.getTop() - firstCell[1] * scale);
+    }
+
+    private static void restoreDesktopPage(View page) {
+        float[] original = sDesktopPages.get(page);
+        if (original == null) return;
+
+        page.setScaleX(original[0]);
+        page.setScaleY(original[1]);
+        page.setPivotX(original[2]);
+        page.setPivotY(original[3]);
+        page.setTranslationX(original[4]);
+        page.setTranslationY(original[5]);
+        sDesktopPages.put(page, null);
     }
 
     private static void hookDeviceConfig(XC_LoadPackage.LoadPackageParam lpparam) {
@@ -1211,6 +1291,7 @@ public class LauncherDockHook {
     }
 
     private static void refreshDock() {
+        updateDesktopPages();
         if (sCurrentHotSeatsInstance instanceof View) {
             View v = (View) sCurrentHotSeatsInstance;
             applyDockLayout(sCurrentHotSeatsInstance, v.getContext());
@@ -1239,10 +1320,12 @@ public class LauncherDockHook {
     public static void resetDockToBottom(View dockContainer) {
         if (dockContainer == null) return;
         dockContainer.post(() -> {
+            if (sAllAppsOverlayExpanded || !ConfigManager.shouldApplyDeXTaskbar(dockContainer.getContext())) return;
             try {
-                dockContainer.animate().cancel();
-                dockContainer.animate().translationY(0f).setDuration(280)
-                        .setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)).start();
+                if (dockContainer.getTranslationY() != 0f) {
+                    dockContainer.animate().translationY(0f).setDuration(220)
+                            .setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)).start();
+                }
                 View targetRoot = (sLaptopOverlayRootView != null && sLaptopOverlayRootView.isAttachedToWindow())
                         ? sLaptopOverlayRootView : dockContainer;
                 Context ctx = targetRoot.getContext();
@@ -1271,8 +1354,49 @@ public class LauncherDockHook {
                         if (!sAllAppsOverlayExpanded) resetDockToBottom();
                     }
                 });
+                XposedBridge.hookAllMethods(allAppsCtrl, "closeAllApps", new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        long deadline = sDrawerLaunchDeadline;
+                        sDrawerLaunchDeadline = 0;
+                        if (param.args.length == 1 && Boolean.FALSE.equals(param.args[0])
+                                && sAllAppsOverlayExpanded && android.os.SystemClock.uptimeMillis() < deadline) {
+                            param.args[0] = true;
+                        }
+                    }
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        if (!sAllAppsOverlayExpanded || !(sCurrentDockContainerInstance instanceof View)) return;
+                        Object controller = param.thisObject;
+                        View dock = (View) sCurrentDockContainerInstance;
+                        dock.postDelayed(() -> {
+                            try {
+                                if (Boolean.TRUE.equals(XposedHelpers.callMethod(controller, "isAllAppsClosing"))
+                                        || Boolean.TRUE.equals(XposedHelpers.callMethod(controller, "isShowLaptopAllApps"))
+                                        || Boolean.TRUE.equals(XposedHelpers.callMethod(controller, "isShowSearchAllApps"))) return;
+                                sAllAppsOverlayExpanded = false;
+                                resetDockToBottom(dock);
+                            } catch (Throwable t) {
+                                XposedBridge.log(TAG + "Could not reconcile drawer close: " + t);
+                            }
+                        }, 400);
+                    }
+                });
+                XposedBridge.hookAllMethods(allAppsCtrl, "onScreenContentHide", new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        // Some app launches close the drawer without a window-size callback.
+                        Object controller = param.thisObject;
+                        if (Boolean.TRUE.equals(XposedHelpers.callMethod(controller, "isShowLaptopAllApps"))
+                                || Boolean.TRUE.equals(XposedHelpers.callMethod(controller, "isShowSearchAllApps"))) {
+                            return;
+                        }
+                        sAllAppsOverlayExpanded = false;
+                        resetDockToBottom();
+                    }
+                });
                 String[] resetMethods = new String[] {
-                    "closeAllApps", "onHomeButtonPressed", "onBackPressed", "onScreenContentHide", "changeScreenContentOnClose"
+                    "closeAllApps", "onHomeButtonPressed", "onBackPressed"
                 };
                 for (String mName : resetMethods) {
                     try {
@@ -1308,6 +1432,28 @@ public class LauncherDockHook {
                 });
             }
         } catch (Throwable ignored) {}
+
+        Class<?> launcher = XposedHelpers.findClassIfExists(
+                "com.miui.home.launcher.Launcher", lpparam.classLoader);
+        if (launcher != null) {
+            XposedBridge.hookAllMethods(launcher, "startActivity", new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args.length != 4 || !(param.args[0] instanceof Intent)
+                            || !(param.args[2] instanceof View)
+                            || !(param.thisObject instanceof Context)
+                            || !ConfigManager.shouldApplyDeXTaskbar((Context) param.thisObject)) return;
+                    View source = (View) param.args[2];
+                    if (sAllAppsOverlayExpanded) {
+                        sDrawerLaunchDeadline = android.os.SystemClock.uptimeMillis() + 400;
+                    }
+                    if (param.args[3] == null && source.isShown() && source.getWidth() > 0 && source.getHeight() > 0) {
+                        param.args[3] = ActivityOptions.makeScaleUpAnimation(
+                                source, 0, 0, source.getWidth(), source.getHeight());
+                    }
+                }
+            });
+        }
 
         // 3. Hook Activity.startActivity for Launcher process
         try {
@@ -1445,6 +1591,11 @@ public class LauncherDockHook {
         ViewGroup.LayoutParams lp = view.getLayoutParams();
         if (lp instanceof android.view.WindowManager.LayoutParams) {
             android.view.WindowManager.LayoutParams wlp = (android.view.WindowManager.LayoutParams) lp;
+            int dockGravity = Gravity.BOTTOM | Gravity.FILL_HORIZONTAL;
+            boolean noLimits = (wlp.flags & WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS) != 0;
+            if (wlp.height == barHeightPx && wlp.y == bottomOffsetPx && wlp.gravity == dockGravity
+                    && wlp.alpha == 1f && wlp.format == android.graphics.PixelFormat.TRANSLUCENT
+                    && wlp.getFitInsetsTypes() == 0 && noLimits == (bottomOffsetPx < 0)) return;
             saveStockWindowParams(view, wlp);
             wlp.height = barHeightPx;
             wlp.alpha = 1.0f;

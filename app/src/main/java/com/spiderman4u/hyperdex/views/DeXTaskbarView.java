@@ -39,7 +39,7 @@ public class DeXTaskbarView extends FrameLayout {
         int barHeightPx = dp(context, barHeightDp);
         int opacity = ConfigManager.getTaskbarOpacity(context);
         int alpha = (int) (opacity * 255 / 100f);
-        int bgColor = Color.argb(alpha, 0x14, 0x15, 0x18);
+        int bgColor = Color.argb(alpha, 0x1C, 0x22, 0x20);
 
         // Solid edge-to-edge acrylic taskbar background with crisp 1px top border
         GradientDrawable topBorder = new GradientDrawable();
@@ -93,7 +93,7 @@ public class DeXTaskbarView extends FrameLayout {
         int barHeightPx = dp(context, barHeightDp);
         int opacity = ConfigManager.getTaskbarOpacity(context);
         int alpha = (int) (opacity * 255 / 100f);
-        int bgColor = Color.argb(alpha, 0x14, 0x15, 0x18);
+        int bgColor = Color.argb(alpha, 0x1C, 0x22, 0x20);
 
         GradientDrawable topBorder = new GradientDrawable();
         topBorder.setColor(Color.parseColor("#33FFFFFF"));
@@ -162,8 +162,11 @@ public class DeXTaskbarView extends FrameLayout {
         int trayW = (systemTrayView != null && systemTrayView.getVisibility() != GONE) ? systemTrayView.getMeasuredWidth() : 0;
 
         // 3. Constrain Dock Apps strictly to remaining space between Nav and Tray
-        int spacing = dp(getContext(), 16);
-        int maxDockW = Math.max(0, width - navW - trayW - spacing);
+        int spacing = dp(getContext(), 24);
+        int edge = Math.max(navW, trayW) + spacing / 2;
+        int centeredWidth = Math.max(0, width - 2 * edge);
+        int maxDockW = centeredWidth >= dp(getContext(), 160)
+                ? centeredWidth : Math.max(0, width - navW - trayW - spacing);
         if (dockAppsView != null && dockAppsView.getVisibility() != GONE) {
             dockAppsView.measure(
                     MeasureSpec.makeMeasureSpec(maxDockW, MeasureSpec.EXACTLY),
@@ -195,10 +198,11 @@ public class DeXTaskbarView extends FrameLayout {
         }
 
         if (dockAppsView != null && dockAppsView.getVisibility() != GONE) {
-            int dockLeft = navW + dp(getContext(), 8);
-            int dockRight = width - trayW - dp(getContext(), 8);
-            if (dockRight < dockLeft) dockRight = dockLeft;
-            dockAppsView.layout(dockLeft, 0, dockRight, height);
+            int dockWidth = dockAppsView.getMeasuredWidth();
+            int inset = dp(getContext(), 12);
+            int dockLeft = Math.max(navW + inset, (width - dockWidth) / 2);
+            dockLeft = Math.min(dockLeft, Math.max(0, width - trayW - inset - dockWidth));
+            dockAppsView.layout(dockLeft, 0, dockLeft + dockWidth, height);
         }
     }
 

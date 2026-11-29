@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Centered and vertically aligned the app icons, and moved App Grid and Search to the left of the navigation controls.
+- Added a compact desktop shortcut grid for Classic DeX and kept the icons compact while dragging.
+- Enabled the drawer closing animation on app launch and restored the taskbar position when the drawer closes.
+- Separated pinned and running-only apps on the Classic DeX taskbar and made focused, visible, and minimized indicators easier to distinguish.
+- Added a Home screen shortcut action in the companion app.
+- Added a check for newer stable GitHub releases with release notes and a download-page link.
+
 ## v1.1.24
 
 - Redesigned the companion app with a two-column tablet layout and a stacked layout for narrower windows.
