@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1.25
 
 - Centered and vertically aligned the app icons, and moved App Grid and Search to the left of the navigation controls.
 - Added a compact desktop shortcut grid for Classic DeX and kept the icons compact while dragging.
