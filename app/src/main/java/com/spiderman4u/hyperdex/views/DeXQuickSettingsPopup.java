@@ -35,7 +35,7 @@ import android.widget.TextView;
 import com.spiderman4u.hyperdex.config.ConfigManager;
 
 /**
- * macOS/DeX Control Center popup with live state toggles, hardware triggers, and capsule sliders.
+ * Desktop quick settings with connectivity, device controls, and media sliders.
  */
 public class DeXQuickSettingsPopup {
 
@@ -50,16 +50,18 @@ public class DeXQuickSettingsPopup {
         DeXNotificationPopup.dismiss();
         DeXClockPopup.dismiss();
 
-        int width = dp(context, 368);
+        int width = Math.min(dp(context, 392),
+                anchorView.getRootView().getWidth() - dp(context, 24));
+        if (width <= 0) return;
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(context, 16), dp(context, 16), dp(context, 16), dp(context, 16));
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#F416181F"));
-        bg.setCornerRadius(dp(context, 18));
-        bg.setStroke(dp(context, 1), Color.parseColor("#33FFFFFF"));
+        bg.setColor(Color.parseColor("#FA202725"));
+        bg.setCornerRadius(dp(context, 24));
+        bg.setStroke(dp(context, 1), Color.parseColor("#24FFFFFF"));
         root.setBackground(bg);
 
         // 1. Header: Title + Live Battery Chip + Action Circle Buttons
@@ -83,14 +85,18 @@ public class DeXQuickSettingsPopup {
         View spacer = new View(context);
         header.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
 
+        LinearLayout actions = new LinearLayout(context);
+        actions.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        actions.setPadding(0, dp(context, 10), 0, 0);
+
         // Screenshot Icon Button
         ImageView btnShot = createHeaderCircleButton(context, DeXVectorDrawables.createScreenshotDrawable(Color.parseColor("#E6E9F2")));
         btnShot.setOnClickListener(v -> {
             dismiss();
             root.postDelayed(() -> DeXNavButtonsView.sendNavAction(context, "screenshot"), 180);
         });
-        header.addView(btnShot);
-        addHorizontalSpace(header, context, 6);
+        actions.addView(btnShot);
+        addHorizontalSpace(actions, context, 6);
 
         // Lock Screen Icon Button
         ImageView btnLock = createHeaderCircleButton(context, DeXVectorDrawables.createLockDrawable(Color.parseColor("#E6E9F2")));
@@ -98,8 +104,8 @@ public class DeXQuickSettingsPopup {
             dismiss();
             DeXNavButtonsView.sendNavAction(context, "lock_screen");
         });
-        header.addView(btnLock);
-        addHorizontalSpace(header, context, 6);
+        actions.addView(btnLock);
+        addHorizontalSpace(actions, context, 6);
 
         // Power Menu Icon Button
         ImageView btnPower = createHeaderCircleButton(context, DeXVectorDrawables.createPowerDrawable(Color.parseColor("#FF6B6B")));
@@ -107,8 +113,8 @@ public class DeXQuickSettingsPopup {
             dismiss();
             DeXNavButtonsView.sendNavAction(context, "power");
         });
-        header.addView(btnPower);
-        addHorizontalSpace(header, context, 6);
+        actions.addView(btnPower);
+        addHorizontalSpace(actions, context, 6);
 
         // Settings Gear Icon Button
         ImageView btnGear = createHeaderCircleButton(context, DeXVectorDrawables.createGearDrawable(Color.parseColor("#E6E9F2")));
@@ -120,19 +126,17 @@ public class DeXQuickSettingsPopup {
                 context.startActivity(intent);
             } catch (Throwable ignored) {}
         });
-        header.addView(btnGear);
+        actions.addView(btnGear);
 
         root.addView(header);
         addVerticalSpace(root, context, 14);
 
         // 2. Connectivity Bento Row (Wi-Fi Card + Bluetooth Card)
-        LinearLayout connRow = new LinearLayout(context);
-        connRow.setOrientation(LinearLayout.HORIZONTAL);
 
         WifiManager wifiManager = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         final boolean[] wifiState = new boolean[]{wifiManager != null && wifiManager.isWifiEnabled()};
         BentoCard wifiCard = createBentoCard(context, DeXVectorDrawables.createWifiDrawable(Color.WHITE),
-                "Wi-Fi", wifiState[0] ? "Connected" : "Off", wifiState[0]);
+                "Wi-Fi", wifiState[0] ? "On" : "Off", wifiState[0]);
         wifiCard.root.setOnClickListener(v -> {
             wifiState[0] = !wifiState[0];
             wifiCard.setState(wifiState[0], wifiState[0] ? "On" : "Off");
@@ -147,9 +151,7 @@ public class DeXQuickSettingsPopup {
             } catch (Throwable ignored) {}
             return true;
         });
-        connRow.addView(wifiCard.root, new LinearLayout.LayoutParams(0, dp(context, 56), 1f));
 
-        addHorizontalSpace(connRow, context, 10);
 
         BluetoothAdapter btAdapter = BluetoothAdapter.getDefaultAdapter();
         final boolean[] btState = new boolean[]{btAdapter != null && btAdapter.isEnabled()};
@@ -169,17 +171,12 @@ public class DeXQuickSettingsPopup {
             } catch (Throwable ignored) {}
             return true;
         });
-        connRow.addView(btCard.root, new LinearLayout.LayoutParams(0, dp(context, 56), 1f));
 
-        root.addView(connRow);
-        addVerticalSpace(root, context, 10);
 
         // 3. Compact 3x2 Tiles Grid (Live Toggles)
         AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         final int[] ringerState = new int[]{audioManager != null ? audioManager.getRingerMode() : AudioManager.RINGER_MODE_NORMAL};
 
-        LinearLayout row1 = new LinearLayout(context);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
 
         // Tile 1: Sound / Vibrate / Mute
         ToggleTile soundTile = createToggleTile(context, getSoundLabel(ringerState[0]),
@@ -197,8 +194,6 @@ public class DeXQuickSettingsPopup {
             }
             soundTile.update(getSoundLabel(nextMode), getSoundIcon(nextMode), nextMode != AudioManager.RINGER_MODE_SILENT);
         });
-        row1.addView(soundTile.root, new LinearLayout.LayoutParams(0, dp(context, 54), 1f));
-        addHorizontalSpace(row1, context, 8);
 
         // Tile 2: Auto-Rotate
         final boolean[] rotState = new boolean[]{true};
@@ -214,8 +209,6 @@ public class DeXQuickSettingsPopup {
             } catch (Throwable ignored) {}
             rotateTile.update(rotState[0] ? "Auto-Rotate" : "Locked", null, rotState[0]);
         });
-        row1.addView(rotateTile.root, new LinearLayout.LayoutParams(0, dp(context, 54), 1f));
-        addHorizontalSpace(row1, context, 8);
 
         // Tile 3: Dark Mode
         int currentNight = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
@@ -232,13 +225,8 @@ public class DeXQuickSettingsPopup {
                 }
             } catch (Throwable ignored) {}
         });
-        row1.addView(darkTile.root, new LinearLayout.LayoutParams(0, dp(context, 54), 1f));
 
-        root.addView(row1);
-        addVerticalSpace(root, context, 8);
 
-        LinearLayout row2 = new LinearLayout(context);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
 
         // Tile 4: Torch
         ToggleTile torchTile = createToggleTile(context, "Torch",
@@ -247,8 +235,6 @@ public class DeXQuickSettingsPopup {
             toggleTorch(context);
             torchTile.update("Torch", null, sTorchEnabled);
         });
-        row2.addView(torchTile.root, new LinearLayout.LayoutParams(0, dp(context, 54), 1f));
-        addHorizontalSpace(row2, context, 8);
 
         // Tile 5: DND
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -269,8 +255,6 @@ public class DeXQuickSettingsPopup {
             } catch (Throwable ignored) {}
             return true;
         });
-        row2.addView(dndTile.root, new LinearLayout.LayoutParams(0, dp(context, 54), 1f));
-        addHorizontalSpace(row2, context, 8);
 
         // Tile 6: Airplane
         boolean isAirplane = false;
@@ -287,9 +271,11 @@ public class DeXQuickSettingsPopup {
                 context.startActivity(intent);
             } catch (Throwable ignored) {}
         });
-        row2.addView(airTile.root, new LinearLayout.LayoutParams(0, dp(context, 54), 1f));
 
-        root.addView(row2);
+
+        addControlRow(root, context, wifiCard.root, btCard.root, soundTile.root, rotateTile.root);
+        addVerticalSpace(root, context, 8);
+        addControlRow(root, context, darkTile.root, torchTile.root, dndTile.root, airTile.root);
         addVerticalSpace(root, context, 14);
 
         // 4. Sleek Capsule Sliders (Brightness & Volume)
@@ -300,6 +286,7 @@ public class DeXQuickSettingsPopup {
         root.addView(createCapsuleSlider(
                 context,
                 DeXVectorDrawables.createBrightnessDrawable(Color.WHITE),
+                "Brightness",
                 curBrightness,
                 255,
                 (progress, fromUser) -> {
@@ -318,6 +305,7 @@ public class DeXQuickSettingsPopup {
         root.addView(createCapsuleSlider(
                 context,
                 DeXVectorDrawables.createVolumeDrawable(Color.WHITE, curVol == 0),
+                "Media volume",
                 curVol,
                 maxVol,
                 (progress, fromUser) -> {
@@ -326,6 +314,8 @@ public class DeXQuickSettingsPopup {
                     }
                 }
         ));
+
+        root.addView(actions);
 
         PopupWindow popup = new PopupWindow(root, width, ViewGroup.LayoutParams.WRAP_CONTENT, true);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -343,15 +333,11 @@ public class DeXQuickSettingsPopup {
 
         // Smooth macOS entrance
         root.setAlpha(0f);
-        root.setScaleX(0.92f);
-        root.setScaleY(0.92f);
-        root.setTranslationY(dp(context, 14));
+        root.setTranslationY(dp(context, 10));
         root.animate()
                 .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
                 .translationY(0f)
-                .setDuration(240)
+                .setDuration(185)
                 .setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f))
                 .start();
     }
@@ -363,6 +349,17 @@ public class DeXQuickSettingsPopup {
             } catch (Throwable ignored) {}
             sCurrentPopup = null;
         }
+    }
+
+    private static void addControlRow(LinearLayout root, Context context, View... tiles) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < tiles.length; i++) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(context, 64), 1f);
+            if (i > 0) params.setMarginStart(dp(context, 8));
+            row.addView(tiles[i], params);
+        }
+        root.addView(row);
     }
 
     private static String getSoundLabel(int ringerMode) {
@@ -431,55 +428,63 @@ public class DeXQuickSettingsPopup {
         }
 
         void setState(boolean active, String subtitle) {
-            cardBg.setColor(Color.parseColor(active ? "#273A58" : "#222530"));
-            circleBg.setColor(Color.parseColor(active ? "#0A84FF" : "#353946"));
+            cardBg.setColor(Color.parseColor(active ? "#38554D" : "#303936"));
+            circleBg.setColor(Color.parseColor(active ? "#4C695F" : "#424D49"));
             tvSub.setText(subtitle);
-            tvSub.setTextColor(Color.parseColor(active ? "#8BC6FF" : "#8E93A2"));
+            tvSub.setTextColor(Color.parseColor(active ? "#D0ECE1" : "#B8C6BF"));
         }
     }
 
     private static BentoCard createBentoCard(Context context, DeXVectorDrawables.SvgPathDrawable icon,
                                              String title, String subtitle, boolean active) {
         LinearLayout card = new LinearLayout(context);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8));
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(context, 4), dp(context, 8), dp(context, 4), 0);
 
         GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(Color.parseColor(active ? "#273A58" : "#222530"));
+        cardBg.setColor(Color.parseColor(active ? "#38554D" : "#303936"));
         cardBg.setCornerRadius(dp(context, 14));
-        card.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), cardBg, null));
+        card.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#24FFFFFF")), cardBg, null));
 
         FrameLayout iconCircle = new FrameLayout(context);
         GradientDrawable circleBg = new GradientDrawable();
         circleBg.setShape(GradientDrawable.OVAL);
-        circleBg.setColor(Color.parseColor(active ? "#0A84FF" : "#353946"));
+        circleBg.setColor(Color.parseColor(active ? "#4C695F" : "#424D49"));
         iconCircle.setBackground(circleBg);
 
         ImageView iv = new ImageView(context);
         iv.setImageDrawable(icon);
-        FrameLayout.LayoutParams lpIv = new FrameLayout.LayoutParams(dp(context, 17), dp(context, 17));
+        FrameLayout.LayoutParams lpIv = new FrameLayout.LayoutParams(dp(context, 19), dp(context, 19));
         lpIv.gravity = Gravity.CENTER;
         iconCircle.addView(iv, lpIv);
-        card.addView(iconCircle, new LinearLayout.LayoutParams(dp(context, 34), dp(context, 34)));
+        card.addView(iconCircle, new LinearLayout.LayoutParams(dp(context, 25), dp(context, 25)));
 
         LinearLayout textCol = new LinearLayout(context);
         textCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams lpCol = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lpCol.setMarginStart(dp(context, 10));
+        textCol.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lpCol = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         TextView tvTitle = new TextView(context);
         tvTitle.setText(title);
         tvTitle.setTextColor(Color.WHITE);
-        tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tvTitle.setGravity(Gravity.CENTER);
+        tvTitle.setIncludeFontPadding(false);
         tvTitle.setTypeface(null, Typeface.BOLD);
         tvTitle.setMaxLines(1);
-        textCol.addView(tvTitle);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleParams.topMargin = dp(context, 4);
+        textCol.addView(tvTitle, titleParams);
 
         TextView tvSub = new TextView(context);
         tvSub.setText(subtitle);
-        tvSub.setTextColor(Color.parseColor(active ? "#8BC6FF" : "#8E93A2"));
-        tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        tvSub.setTextColor(Color.parseColor(active ? "#D0ECE1" : "#B8C6BF"));
+        tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        tvSub.setGravity(Gravity.CENTER);
+        tvSub.setIncludeFontPadding(false);
         tvSub.setMaxLines(1);
         textCol.addView(tvSub);
 
@@ -501,7 +506,7 @@ public class DeXQuickSettingsPopup {
         }
 
         void update(String label, DeXVectorDrawables.SvgPathDrawable newIcon, boolean active) {
-            bg.setColor(Color.parseColor(active ? "#0A84FF" : "#252834"));
+            bg.setColor(Color.parseColor(active ? "#38554D" : "#303936"));
             if (newIcon != null) iv.setImageDrawable(newIcon);
             if (label != null) tv.setText(label);
         }
@@ -510,27 +515,30 @@ public class DeXQuickSettingsPopup {
     private static ToggleTile createToggleTile(Context context, String label, DeXVectorDrawables.SvgPathDrawable icon, boolean isActive) {
         LinearLayout tile = new LinearLayout(context);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(context, 4), dp(context, 6), dp(context, 4), dp(context, 6));
+        tile.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        tile.setPadding(dp(context, 4), dp(context, 8), dp(context, 4), 0);
 
         GradientDrawable tileBg = new GradientDrawable();
         tileBg.setCornerRadius(dp(context, 13));
-        tileBg.setColor(Color.parseColor(isActive ? "#0A84FF" : "#252834"));
-        tile.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), tileBg, null));
+        tileBg.setColor(Color.parseColor(isActive ? "#38554D" : "#303936"));
+        tile.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#24FFFFFF")), tileBg, null));
 
         ImageView iv = new ImageView(context);
         icon.setColor(Color.WHITE);
         iv.setImageDrawable(icon);
-        tile.addView(iv, new LinearLayout.LayoutParams(dp(context, 19), dp(context, 19)));
+        FrameLayout iconSlot = new FrameLayout(context);
+        iconSlot.addView(iv, new FrameLayout.LayoutParams(dp(context, 19), dp(context, 19), Gravity.CENTER));
+        tile.addView(iconSlot, new LinearLayout.LayoutParams(dp(context, 25), dp(context, 25)));
 
         TextView tv = new TextView(context);
         tv.setText(label);
         tv.setTextColor(Color.WHITE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tv.setIncludeFontPadding(false);
         tv.setGravity(Gravity.CENTER);
         tv.setMaxLines(1);
         LinearLayout.LayoutParams lpText = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpText.topMargin = dp(context, 3);
+        lpText.topMargin = dp(context, 4);
         tile.addView(tv, lpText);
 
         return new ToggleTile(tile, tileBg, iv, tv);
@@ -541,18 +549,18 @@ public class DeXQuickSettingsPopup {
     }
 
     private static FrameLayout createCapsuleSlider(Context context, DeXVectorDrawables.SvgPathDrawable icon,
-                                                   int current, int max, OnCapsuleChangeListener listener) {
+                                                   String label, int current, int max, OnCapsuleChangeListener listener) {
         FrameLayout container = new FrameLayout(context);
         LinearLayout.LayoutParams lpContainer = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 40));
         container.setLayoutParams(lpContainer);
 
         // Capsule progress drawable
         GradientDrawable trackBg = new GradientDrawable();
-        trackBg.setColor(Color.parseColor("#232632"));
+        trackBg.setColor(Color.parseColor("#333D39"));
         trackBg.setCornerRadius(dp(context, 13));
 
         GradientDrawable fillBg = new GradientDrawable();
-        fillBg.setColor(Color.parseColor("#478DF7"));
+        fillBg.setColor(Color.parseColor("#527A6B"));
         fillBg.setCornerRadius(dp(context, 13));
         ClipDrawable clipFill = new ClipDrawable(fillBg, Gravity.START, ClipDrawable.HORIZONTAL);
 
@@ -561,6 +569,7 @@ public class DeXQuickSettingsPopup {
         layers.setId(1, android.R.id.progress);
 
         SeekBar seekBar = new SeekBar(context);
+        seekBar.setContentDescription(label);
         seekBar.setMax(Math.max(1, max));
         seekBar.setProgress(Math.max(0, Math.min(max, current)));
         seekBar.setProgressDrawable(layers);
@@ -579,7 +588,7 @@ public class DeXQuickSettingsPopup {
 
         TextView tvPct = new TextView(context);
         int initPct = Math.round((current * 100f) / Math.max(1, max));
-        tvPct.setText(initPct + "%");
+        tvPct.setText(label + "  " + initPct + "%");
         tvPct.setTextColor(Color.parseColor("#DCE2F0"));
         tvPct.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         tvPct.setTypeface(null, Typeface.BOLD);
@@ -592,7 +601,7 @@ public class DeXQuickSettingsPopup {
             @Override
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
                 int pct = Math.round((progress * 100f) / Math.max(1, sb.getMax()));
-                tvPct.setText(pct + "%");
+                tvPct.setText(label + "  " + pct + "%");
                 if (listener != null) listener.onProgressChanged(progress, fromUser);
             }
             @Override public void onStartTrackingTouch(SeekBar sb) {}
@@ -611,7 +620,7 @@ public class DeXQuickSettingsPopup {
         circle.setShape(GradientDrawable.OVAL);
         circle.setColor(Color.parseColor("#252834"));
 
-        ColorStateList rippleColor = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"));
+        ColorStateList rippleColor = ColorStateList.valueOf(Color.parseColor("#24FFFFFF"));
         iv.setBackground(new RippleDrawable(rippleColor, circle, null));
 
         iv.setLayoutParams(new LinearLayout.LayoutParams(dp(context, 30), dp(context, 30)));

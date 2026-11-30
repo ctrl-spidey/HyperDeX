@@ -51,6 +51,7 @@ public class LauncherDockHook {
     private static View sLaptopOverlayRootView = null;
     private static boolean sObserverRegistered = false;
     private static boolean sAllAppsOverlayExpanded;
+    private static DeXTaskbarView sTaskbar;
     private static long sDrawerLaunchDeadline;
     private static final Map<View, float[]> sDesktopPages = new WeakHashMap<>();
 
@@ -301,6 +302,25 @@ public class LauncherDockHook {
                 "com.miui.home.launcher.Workspace", lpparam.classLoader);
         if (cellLayout == null || workspace == null) return;
 
+        XposedHelpers.findAndHookMethod("com.miui.home.launcher.Launcher", lpparam.classLoader, "dispatchTouchEvent", android.view.MotionEvent.class, new XC_MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam param) {
+                if (shortcutLayers.isEmpty()) return;
+                android.view.MotionEvent event = (android.view.MotionEvent)param.args[0];
+                if (event.getActionMasked() == 0 && (sAllAppsOverlayExpanded ||
+                        Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isFolderShowing"))
+                        || Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isInEditing"))
+                        || Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isInShortcutMenuState"))
+                        || Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isInAllAppState")))) return;
+                for (DesktopShortcutLayer layer : shortcutLayers.values()) {
+                    if (layer.isShown() && layer.getRootView() == ((android.app.Activity)param.thisObject).getWindow().getDecorView()
+                            && layer.routeShortcutTouch((android.view.MotionEvent)param.args[0])) {
+                        param.setResult(true);
+                        return;
+                    }
+                }
+            }
+        });
+
         XposedBridge.hookAllMethods(cellLayout, "onLayout", new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
@@ -327,6 +347,8 @@ public class LauncherDockHook {
             }
         });
     }
+
+    private static final Map<View, DesktopShortcutLayer> shortcutLayers = new WeakHashMap<>();
 
     private static void updateDesktopPages() {
         for (View page : new java.util.ArrayList<>(sDesktopPages.keySet())) {
@@ -355,9 +377,35 @@ public class LauncherDockHook {
         page.setScaleY(scale);
         page.setTranslationX(dp(context, 20) - page.getLeft() - firstCell[0] * scale);
         page.setTranslationY(dp(context, 26) - page.getTop() - firstCell[1] * scale);
+        if (page instanceof ViewGroup && page.getParent() instanceof FrameLayout) {
+            DesktopShortcutLayer layer = shortcutLayers.get(page);
+            if (layer != null && layer.getParent() != page.getParent()) {
+                layer.dispose();
+                layer = null;
+            }
+            if (layer == null) {
+                layer = new DesktopShortcutLayer((ViewGroup) page);
+                shortcutLayers.put(page, layer);
+                FrameLayout parent = (FrameLayout)page.getParent();
+                parent.addView(layer, new FrameLayout.LayoutParams(-1, -1));
+                parent.post(parent::requestLayout);
+                page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    public void onViewAttachedToWindow(View v) {}
+                    public void onViewDetachedFromWindow(View v) {
+                        v.removeOnAttachStateChangeListener(this);
+                        new Handler(Looper.getMainLooper()).post(() -> { if (!v.isAttachedToWindow()) restoreDesktopPage(v); });
+                    }
+                });
+            }
+            int[] next = new int[2];
+            XposedHelpers.callMethod(page, "cellToPoint", 1, 1, next);
+            layer.sync(firstCell, next, dp(context, ConfigManager.getTaskbarHeight(context)));
+        }
     }
 
     private static void restoreDesktopPage(View page) {
+        DesktopShortcutLayer layer = shortcutLayers.remove(page);
+        if (layer != null) layer.dispose();
         float[] original = sDesktopPages.get(page);
         if (original == null) return;
 
@@ -1127,9 +1175,11 @@ public class LauncherDockHook {
             boolean isLaptopOverlay = dockContainer.getClass().getName().contains("laptop.dockbar.DockContainerView");
 
             if (!ConfigManager.shouldApplyDeXTaskbar(context)) {
-                View existingTaskbar = dockContainer.findViewById(R.id.dex_taskbar_view);
-                if (existingTaskbar != null) {
-                    dockContainer.removeView(existingTaskbar);
+                if (isLaptopOverlay && sTaskbar != null) {
+                    if (sTaskbar.getParent() instanceof ViewGroup) {
+                        ((ViewGroup) sTaskbar.getParent()).removeView(sTaskbar);
+                    }
+                    sTaskbar = null;
                 }
                 restoreStockDock(dockContainer);
                 for (int i = 0; i < dockContainer.getChildCount(); i++) {
@@ -1185,27 +1235,17 @@ public class LauncherDockHook {
             }
 
             // 2. Attach or update DeXTaskbarView edge-to-edge
-            DeXTaskbarView taskbar = dockContainer.findViewById(R.id.dex_taskbar_view);
-            if (taskbar == null) {
-                taskbar = new DeXTaskbarView(context);
-                taskbar.setId(R.id.dex_taskbar_view);
-                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        barHeightPx
-                );
-                lp.gravity = Gravity.BOTTOM | Gravity.FILL_HORIZONTAL;
-                dockContainer.addView(taskbar, lp);
-            } else {
-                taskbar.setVisibility(View.VISIBLE);
-                taskbar.updateStyleAndDimensions(context);
-                ViewGroup.LayoutParams lp = taskbar.getLayoutParams();
-                if (lp instanceof FrameLayout.LayoutParams) {
-                    FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) lp;
-                    flp.height = barHeightPx;
-                    flp.gravity = Gravity.BOTTOM | Gravity.FILL_HORIZONTAL;
-                    taskbar.setLayoutParams(flp);
+            DeXTaskbarView taskbar = sTaskbar;
+            if (taskbar == null || taskbar.getContext() != context) {
+                if (taskbar != null && taskbar.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) taskbar.getParent()).removeView(taskbar);
                 }
+                taskbar = new DeXTaskbarView(context);
+                sTaskbar = taskbar;
+            } else {
+                taskbar.updateStyleAndDimensions(context);
             }
+            placeTaskbar(dockContainer, taskbar, barHeightPx);
 
             // Connect HotSeats instance to dock apps view
             if (sCurrentHotSeatsInstance != null && taskbar.getDockAppsView() != null) {
@@ -1215,6 +1255,30 @@ public class LauncherDockHook {
         } catch (Throwable t) {
             XposedBridge.log(TAG + "Error in applyDockContainerDeXStyle: " + t);
         }
+    }
+
+    private static void placeTaskbar(ViewGroup dock, DeXTaskbarView taskbar, int height) {
+        ViewGroup target = dock;
+        if (sAllAppsOverlayExpanded && sLaptopOverlayRootView instanceof FrameLayout
+                && sLaptopOverlayRootView.isAttachedToWindow()) {
+            target = (FrameLayout) sLaptopOverlayRootView;
+        }
+        if (taskbar.getParent() == target && taskbar.getLayoutParams().height == height) return;
+        if (taskbar.getParent() instanceof ViewGroup) {
+            ((ViewGroup) taskbar.getParent()).removeView(taskbar);
+        }
+        FrameLayout.LayoutParams layout = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, height, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL);
+        target.addView(taskbar, layout);
+        XposedBridge.log(TAG + "Taskbar host: " + target.getClass().getName());
+    }
+
+    private static void updateTaskbarHost() {
+        if (sTaskbar == null || !(sCurrentDockContainerInstance instanceof ViewGroup)) return;
+        ViewGroup dock = (ViewGroup) sCurrentDockContainerInstance;
+        if (!dock.isAttachedToWindow() || !ConfigManager.shouldApplyDeXTaskbar(dock.getContext())) return;
+        placeTaskbar(dock, sTaskbar, dp(dock.getContext(),
+                ConfigManager.getTaskbarHeight(dock.getContext())));
     }
 
     private static void restoreWorkstationStyle(Object hotSeatsObj) {
@@ -1351,7 +1415,19 @@ public class LauncherDockHook {
 
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
+                        updateTaskbarHost();
                         if (!sAllAppsOverlayExpanded) resetDockToBottom();
+                    }
+                });
+                XposedBridge.hookAllMethods(allAppsCtrl, "showSearchApps", new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        if (!(sCurrentDockContainerInstance instanceof View)) return;
+                        Context context = ((View) sCurrentDockContainerInstance).getContext();
+                        if (ConfigManager.shouldApplyDeXTaskbar(context)
+                                && Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isShowSearchAllApps"))) {
+                            XposedHelpers.callMethod(param.thisObject, "updateDockWindowSizeMode", true);
+                        }
                     }
                 });
                 XposedBridge.hookAllMethods(allAppsCtrl, "closeAllApps", new XC_MethodHook() {
@@ -1375,6 +1451,7 @@ public class LauncherDockHook {
                                         || Boolean.TRUE.equals(XposedHelpers.callMethod(controller, "isShowLaptopAllApps"))
                                         || Boolean.TRUE.equals(XposedHelpers.callMethod(controller, "isShowSearchAllApps"))) return;
                                 sAllAppsOverlayExpanded = false;
+                                updateTaskbarHost();
                                 resetDockToBottom(dock);
                             } catch (Throwable t) {
                                 XposedBridge.log(TAG + "Could not reconcile drawer close: " + t);
@@ -1392,6 +1469,7 @@ public class LauncherDockHook {
                             return;
                         }
                         sAllAppsOverlayExpanded = false;
+                        updateTaskbarHost();
                         resetDockToBottom();
                     }
                 });

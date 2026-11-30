@@ -91,7 +91,12 @@ public class DeXDockAppsView extends HorizontalScrollView {
         addView(appsContainer, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         reloadApps(context);
-        startTaskMonitoring(context);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        startTaskMonitoring(getContext());
     }
 
     public void setHotSeatsInstance(Object hotSeats) {

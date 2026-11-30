@@ -3,7 +3,6 @@ package com.spiderman4u.hyperdex.views;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.LayerDrawable;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -37,21 +36,7 @@ public class DeXTaskbarView extends FrameLayout {
 
         int barHeightDp = ConfigManager.getTaskbarHeight(context);
         int barHeightPx = dp(context, barHeightDp);
-        int opacity = ConfigManager.getTaskbarOpacity(context);
-        int alpha = (int) (opacity * 255 / 100f);
-        int bgColor = Color.argb(alpha, 0x1C, 0x22, 0x20);
-
-        // Solid edge-to-edge acrylic taskbar background with crisp 1px top border
-        GradientDrawable topBorder = new GradientDrawable();
-        topBorder.setColor(Color.parseColor("#33FFFFFF"));
-
-        GradientDrawable dexFill = new GradientDrawable();
-        dexFill.setColor(bgColor);
-        dexFill.setCornerRadius(0);
-
-        LayerDrawable layerDrawable = new LayerDrawable(new GradientDrawable[]{topBorder, dexFill});
-        layerDrawable.setLayerInset(1, 0, 1, 0, 0);
-        setBackground(layerDrawable);
+        applySurface(context);
 
         // 1. Far-Left Navigation Buttons [ |||  ◯  <  Q  ::: ]
         navButtonsView = new DeXNavButtonsView(context);
@@ -91,20 +76,7 @@ public class DeXTaskbarView extends FrameLayout {
     public void updateStyleAndDimensions(Context context) {
         int barHeightDp = ConfigManager.getTaskbarHeight(context);
         int barHeightPx = dp(context, barHeightDp);
-        int opacity = ConfigManager.getTaskbarOpacity(context);
-        int alpha = (int) (opacity * 255 / 100f);
-        int bgColor = Color.argb(alpha, 0x1C, 0x22, 0x20);
-
-        GradientDrawable topBorder = new GradientDrawable();
-        topBorder.setColor(Color.parseColor("#33FFFFFF"));
-
-        GradientDrawable dexFill = new GradientDrawable();
-        dexFill.setColor(bgColor);
-        dexFill.setCornerRadius(0);
-
-        LayerDrawable layerDrawable = new LayerDrawable(new GradientDrawable[]{topBorder, dexFill});
-        layerDrawable.setLayerInset(1, 0, 1, 0, 0);
-        setBackground(layerDrawable);
+        applySurface(context);
 
         if (navButtonsView != null) {
             navButtonsView.updateVisibilityConfig(context);
@@ -134,6 +106,17 @@ public class DeXTaskbarView extends FrameLayout {
                 systemTrayView.setLayoutParams(lp);
             }
         }
+    }
+
+    private void applySurface(Context context) {
+        int opacity = ConfigManager.getTaskbarOpacity(context);
+        int alpha = Math.round(opacity * 255 / 100f);
+        int corner = dp(context, 12);
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(Color.argb(alpha, 0x20, 0x28, 0x25));
+        surface.setCornerRadii(new float[]{corner, corner, corner, corner, 0f, 0f, 0f, 0f});
+        surface.setStroke(dp(context, 1), 0x24FFFFFF);
+        setBackground(surface);
     }
 
     @Override

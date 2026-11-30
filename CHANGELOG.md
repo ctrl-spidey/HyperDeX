@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.26
+
+- Kept the Classic DeX taskbar at the bottom when opening App Grid or Search.
+- Redesigned Control Center with compact quick controls, labeled sliders, and a bottom action row.
+- Aligned Control Center icons, labels, and status text across tiles.
+- Added extra rows for Classic DeX app shortcuts and saved their positions separately from the normal home screen.
+- Softened the taskbar surface with rounded upper corners and a muted green tint.
+
 ## v1.1.25
 
 - Centered and vertically aligned the app icons, and moved App Grid and Search to the left of the navigation controls.
