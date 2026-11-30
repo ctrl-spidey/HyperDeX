@@ -29,6 +29,32 @@ final class DesktopShortcutLayer extends FrameLayout {
         setClipChildren(false);
     }
 
+    private final android.view.ViewTreeObserver.OnPreDrawListener compactPage = () -> {
+        if (pageNeedsScaling()) {
+            restoreCompactScale();
+        }
+        return true;
+    };
+
+    private void restoreCompactScale() {
+        page.setScaleX(0.72f);
+        page.setScaleY(0.72f);
+    }
+
+    private boolean pageNeedsScaling() {
+        return page.getScaleX() != 0.72f || page.getScaleY() != 0.72f;
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getViewTreeObserver().addOnPreDrawListener(compactPage);
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        getViewTreeObserver().removeOnPreDrawListener(compactPage);
+        super.onDetachedFromWindow();
+    }
+
     void sync(int[] first, int[] next, int dockHeight) {
         FrameLayout host = (FrameLayout) page.getParent();
         float scale = page.getScaleX();
@@ -57,6 +83,62 @@ final class DesktopShortcutLayer extends FrameLayout {
             }
             if (!tile.dragging) tile.place();
         }
+    }
+
+    private int[] preview;
+    private final android.graphics.Paint guide = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+    int[] incomingCell(Object drag) {
+        if (pitchX <= 0 || pitchY <= 0) return null;
+        Object info = XposedHelpers.callMethod(drag, "getDragInfo");
+        if (info == null || !info.getClass().getSimpleName().contains("ShortcutInfo")) return null;
+        for (Tile tile : tiles.values()) if (tile.info == info) return null;
+        View icon = (View) XposedHelpers.callMethod(drag, "getDragView");
+        if (icon == null || !icon.isAttachedToWindow()) return null;
+        int[] iconPos = new int[2], layerPos = new int[2];
+        icon.getLocationOnScreen(iconPos);
+        getLocationOnScreen(layerPos);
+        int x = Math.floorDiv(iconPos[0] + icon.getWidth()/2 - layerPos[0] - originX, pitchX);
+        int y = Math.floorDiv(iconPos[1] + icon.getHeight()/2 - layerPos[1] - originY, pitchY);
+        if (x < 0 || y < 0 || x >= columns || y >= rows) return null;
+        for (Tile tile : tiles.values()) if (tile.col == x && tile.row == y) return null;
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View child = page.getChildAt(i);
+            if (tiles.containsKey(child) || child.getVisibility() != VISIBLE) continue;
+            float cx = (originX + (x + .5f)*pitchX - page.getX()) / page.getScaleX();
+            float cy = (originY + (y + .5f)*pitchY - page.getY()) / page.getScaleY();
+            if (cx >= child.getLeft() && cx < child.getRight() && cy >= child.getTop() && cy < child.getBottom()) return null;
+        }
+        return new int[]{x,y};
+    }
+
+    void preview(int[] cell) {
+        if (!java.util.Arrays.equals(preview, cell)) {
+            preview = cell;
+            invalidate();
+        }
+    }
+
+    boolean hasPreview() { return preview != null; }
+
+    @Override protected void dispatchDraw(Canvas canvas) {
+        if (preview != null) {
+            guide.setColor(0x55ffffff);
+            float x = originX + (preview[0]+.5f)*pitchX;
+            float y = originY + (preview[1]+.5f)*pitchY;
+            float half = Math.min(pitchX, pitchY)*.21f;
+            canvas.drawRoundRect(x-half,y-half,x+half,y+half,half*.35f,half*.35f,guide);
+        }
+        super.dispatchDraw(canvas);
+    }
+
+    void saveDrop(View child, int[] cell) {
+        Object info = child.getTag();
+        if (info == null || child.getParent() != page) return;
+        long id = XposedHelpers.getLongField(info, "id");
+        if (id < 0) return;
+        positions.edit().putLong(Long.toString(id), ((long)cell[0] << 32) | cell[1]).apply();
+        page.requestLayout();
     }
 
     private Tile touched;
@@ -147,6 +229,18 @@ final class DesktopShortcutLayer extends FrameLayout {
 
         @Override public boolean performClick() {
             super.performClick();
+            android.content.Intent intent = (android.content.Intent)XposedHelpers.callMethod(info, "getIntent");
+            if (intent != null && android.content.Intent.ACTION_MAIN.equals(intent.getAction())
+                    && intent.getComponent() != null && intent.hasCategory(android.content.Intent.CATEGORY_LAUNCHER)) {
+                try {
+                    android.os.UserHandle user = (android.os.UserHandle)XposedHelpers.callMethod(info, "getUser");
+                    getContext().getSystemService(android.content.pm.LauncherApps.class)
+                            .startMainActivity(intent.getComponent(), user, null, null);
+                    return true;
+                } catch (RuntimeException | NoSuchMethodError ignored) {
+                    // Let Xiaomi handle shortcuts with a different launcher contract.
+                }
+            }
             return source.performClick();
         }
 

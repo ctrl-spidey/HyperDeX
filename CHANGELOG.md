@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.27
+
+- Fixed tapping newly added Classic DeX shortcuts so they open their apps correctly.
+- Preserved the compact Classic DeX desktop scale while adding widgets and leaving edit mode.
+- Kept newly added shortcut positions in the Classic DeX-only layout.
+
 ## v1.1.26
 
 - Kept the Classic DeX taskbar at the bottom when opening App Grid or Search.

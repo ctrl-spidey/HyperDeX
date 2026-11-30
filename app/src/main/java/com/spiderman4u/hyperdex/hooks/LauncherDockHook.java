@@ -321,6 +321,46 @@ public class LauncherDockHook {
             }
         });
 
+        XposedBridge.hookAllMethods(cellLayout, "findDropTargetPosition", new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                DesktopShortcutLayer layer = shortcutLayers.get(param.thisObject);
+                if (layer == null) return;
+                int[] target = layer.incomingCell(param.args[0]);
+                layer.preview(target);
+                if (target == null) return;
+                int[] storage = (int[])XposedHelpers.callMethod(param.thisObject, "findFirstVacantArea", 1, 1);
+                if (storage != null && storage[0] >= 0 && storage[1] >= 0) param.setResult(storage);
+            }
+        });
+        XposedBridge.hookAllMethods(cellLayout, "drawCellGrid", new XC_MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam param) {
+                DesktopShortcutLayer layer = shortcutLayers.get(param.thisObject);
+                if (layer != null && layer.hasPreview()) param.setResult(null);
+            }
+        });
+        XposedBridge.hookAllMethods(cellLayout, "onDrop", new XC_MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam param) {
+                DesktopShortcutLayer layer = shortcutLayers.get(param.thisObject);
+                if (layer != null) param.setObjectExtra("desktopCell", layer.incomingCell(param.args[0]));
+            }
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                DesktopShortcutLayer layer = shortcutLayers.get(param.thisObject);
+                if (layer == null) return;
+                layer.preview(null);
+                int[] cell = (int[])param.getObjectExtra("desktopCell");
+                if (cell != null && Boolean.TRUE.equals(param.getResult()) && param.args[1] instanceof View) {
+                    View child = (View)param.args[1];
+                    child.post(() -> layer.saveDrop(child, cell));
+                }
+            }
+        });
+        XposedBridge.hookAllMethods(cellLayout, "onDropCompleted", new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                DesktopShortcutLayer layer = shortcutLayers.get(param.thisObject);
+                if (layer != null) layer.preview(null);
+            }
+        });
+
         XposedBridge.hookAllMethods(cellLayout, "onLayout", new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
@@ -334,14 +374,9 @@ public class LauncherDockHook {
 
         XposedBridge.hookAllMethods(cellLayout, "setEditMode", new XC_MethodHook() {
             @Override
-            protected void beforeHookedMethod(MethodHookParam param) {
-                if (Boolean.TRUE.equals(param.args[0])) restoreDesktopPage((View) param.thisObject);
-            }
-
-            @Override
             protected void afterHookedMethod(MethodHookParam param) {
                 View page = (View) param.thisObject;
-                if (!Boolean.TRUE.equals(param.args[0]) && sDesktopPages.containsKey(page)) {
+                if (sDesktopPages.containsKey(page)) {
                     page.post(() -> updateDesktopPage(page));
                 }
             }
@@ -358,8 +393,7 @@ public class LauncherDockHook {
 
     private static void updateDesktopPage(View page) {
         Context context = page.getContext();
-        if (!ConfigManager.shouldApplyDeXTaskbar(context)
-                || Boolean.TRUE.equals(XposedHelpers.callMethod(page, "isInEditMode"))) {
+        if (!ConfigManager.shouldApplyDeXTaskbar(context)) {
             restoreDesktopPage(page);
             return;
         }
