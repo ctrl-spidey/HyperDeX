@@ -21,6 +21,7 @@ import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import com.spiderman4u.hyperdex.config.ConfigManager;
+import com.spiderman4u.hyperdex.config.ThemePalette;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -42,7 +43,9 @@ public class DeXClockPopup {
         }
         DeXQuickSettingsPopup.dismiss();
         DeXNotificationPopup.dismiss();
+        DeXMediaPopup.dismiss();
 
+        ThemePalette palette = ThemePalette.resolve(context);
         int width = dp(context, 332);
 
         LinearLayout root = new LinearLayout(context);
@@ -50,9 +53,9 @@ public class DeXClockPopup {
         root.setPadding(dp(context, 18), dp(context, 18), dp(context, 18), dp(context, 16));
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#F416181F"));
-        bg.setCornerRadius(dp(context, 18));
-        bg.setStroke(dp(context, 1), Color.parseColor("#33FFFFFF"));
+        bg.setColor(palette.popupBg);
+        bg.setCornerRadius(dp(context, palette.popupRadiusDp));
+        bg.setStroke(dp(context, 1), palette.border);
         root.setBackground(bg);
 
         // 1. Live Clock Header Card
@@ -64,7 +67,7 @@ public class DeXClockPopup {
         timeCol.setOrientation(LinearLayout.VERTICAL);
 
         TextView tvClock = new TextView(context);
-        tvClock.setTextColor(Color.WHITE);
+        tvClock.setTextColor(palette.textPrimary);
         tvClock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
         tvClock.setTypeface(null, Typeface.BOLD);
         tvClock.setIncludeFontPadding(false);
@@ -72,7 +75,7 @@ public class DeXClockPopup {
         timeCol.addView(tvClock);
 
         TextView tvFullDate = new TextView(context);
-        tvFullDate.setTextColor(Color.parseColor("#9DA3B4"));
+        tvFullDate.setTextColor(palette.textSecondary);
         tvFullDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         tvFullDate.setIncludeFontPadding(false);
         LinearLayout.LayoutParams lpSub = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -84,21 +87,21 @@ public class DeXClockPopup {
         TextView tvTz = new TextView(context);
         String tzShort = TimeZone.getDefault().getDisplayName(false, TimeZone.SHORT);
         tvTz.setText(tzShort != null ? tzShort : "Local");
-        tvTz.setTextColor(Color.parseColor("#5EB5FF"));
+        tvTz.setTextColor(palette.accentChipText);
         tvTz.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         tvTz.setTypeface(null, Typeface.BOLD);
         tvTz.setPadding(dp(context, 10), dp(context, 5), dp(context, 10), dp(context, 5));
         GradientDrawable tzBg = new GradientDrawable();
-        tzBg.setColor(Color.parseColor("#220A84FF"));
+        tzBg.setColor(palette.accentChipBg);
         tzBg.setCornerRadius(dp(context, 10));
-        tzBg.setStroke(dp(context, 1), Color.parseColor("#440A84FF"));
+        tzBg.setStroke(dp(context, 1), palette.accentChipStroke);
         tvTz.setBackground(tzBg);
         headerRow.addView(tvTz);
 
         root.addView(headerRow);
 
         View divider = new View(context);
-        divider.setBackgroundColor(Color.parseColor("#1FFFFFFF"));
+        divider.setBackgroundColor(palette.divider);
         LinearLayout.LayoutParams lpDiv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
         lpDiv.topMargin = dp(context, 14);
         lpDiv.bottomMargin = dp(context, 12);
@@ -114,20 +117,20 @@ public class DeXClockPopup {
         monthHeader.setPadding(0, 0, 0, dp(context, 10));
 
         TextView tvMonthTitle = new TextView(context);
-        tvMonthTitle.setTextColor(Color.WHITE);
+        tvMonthTitle.setTextColor(palette.textPrimary);
         tvMonthTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         tvMonthTitle.setTypeface(null, Typeface.BOLD);
         monthHeader.addView(tvMonthTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView btnToday = createSmallPillButton(context, "Today", "#262934", "#5EB5FF");
+        TextView btnToday = createSmallPillButton(context, "Today", palette.cardBg, palette.accentChipText, palette.ripple);
         monthHeader.addView(btnToday);
         addSpace(monthHeader, context, 6);
 
-        TextView btnPrev = createSmallPillButton(context, "‹", "#262934", "#E2E5EE");
+        TextView btnPrev = createSmallPillButton(context, "‹", palette.cardBg, palette.textPrimary, palette.ripple);
         monthHeader.addView(btnPrev);
         addSpace(monthHeader, context, 4);
 
-        TextView btnNext = createSmallPillButton(context, "›", "#262934", "#E2E5EE");
+        TextView btnNext = createSmallPillButton(context, "›", palette.cardBg, palette.textPrimary, palette.ripple);
         monthHeader.addView(btnNext);
 
         root.addView(monthHeader);
@@ -142,7 +145,7 @@ public class DeXClockPopup {
             tvDay.setGravity(Gravity.CENTER);
             tvDay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             tvDay.setTypeface(null, Typeface.BOLD);
-            tvDay.setTextColor(i == 0 ? Color.parseColor("#FF7675") : Color.parseColor("#8A90A0"));
+            tvDay.setTextColor(i == 0 ? Color.parseColor("#E05A5A") : palette.textMuted);
             weekRow.addView(tvDay, new LinearLayout.LayoutParams(0, dp(context, 24), 1f));
         }
         root.addView(weekRow);
@@ -185,16 +188,16 @@ public class DeXClockPopup {
                     cell.setGravity(Gravity.CENTER);
                     cell.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                     if (isToday) {
-                        cell.setTextColor(Color.WHITE);
+                        cell.setTextColor(palette.onAccent);
                         cell.setTypeface(null, Typeface.BOLD);
                         GradientDrawable todayBg = new GradientDrawable();
-                        todayBg.setColor(Color.parseColor("#0A84FF"));
+                        todayBg.setColor(palette.accent);
                         todayBg.setShape(GradientDrawable.OVAL);
                         cell.setBackground(todayBg);
                     } else if (isInMonth) {
-                        cell.setTextColor(c == 0 ? Color.parseColor("#FFA1A1") : Color.parseColor("#ECEEF5"));
+                        cell.setTextColor(c == 0 ? Color.parseColor(palette.isLight ? "#C94A4A" : "#FFA1A1") : palette.textPrimary);
                     } else {
-                        cell.setTextColor(Color.parseColor("#4D5260"));
+                        cell.setTextColor(palette.textMuted);
                     }
                     cellWrap.addView(cell, new LinearLayout.LayoutParams(dp(context, 30), dp(context, 30)));
                     row.addView(cellWrap, new LinearLayout.LayoutParams(0, dp(context, 34), 1f));
@@ -226,7 +229,7 @@ public class DeXClockPopup {
         lpFooter.topMargin = dp(context, 12);
         root.addView(footer, lpFooter);
 
-        View btnAlarms = createFooterShortcut(context, DeXVectorDrawables.createClockDrawable(Color.parseColor("#E6E9F2")), "Clock & Alarms", v -> {
+        View btnAlarms = createFooterShortcut(context, DeXVectorDrawables.createClockDrawable(palette.iconPrimary), "Clock & Alarms", palette, v -> {
             dismiss();
             launchClockApp(context);
         });
@@ -234,7 +237,7 @@ public class DeXClockPopup {
 
         addSpace(footer, context, 8);
 
-        View btnCal = createFooterShortcut(context, DeXVectorDrawables.createCalendarDrawable(Color.parseColor("#E6E9F2")), "Calendar App", v -> {
+        View btnCal = createFooterShortcut(context, DeXVectorDrawables.createCalendarDrawable(palette.iconPrimary), "Calendar App", palette, v -> {
             dismiss();
             launchCalendarApp(context);
         });
@@ -336,31 +339,31 @@ public class DeXClockPopup {
         } catch (Throwable ignored) {}
     }
 
-    private static TextView createSmallPillButton(Context context, String label, String bgHex, String textHex) {
+    private static TextView createSmallPillButton(Context context, String label, int bgColor, int textColor, int rippleColor) {
         TextView tv = new TextView(context);
         tv.setText(label);
-        tv.setTextColor(Color.parseColor(textHex));
+        tv.setTextColor(textColor);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         tv.setTypeface(null, Typeface.BOLD);
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(dp(context, 10), dp(context, 4), dp(context, 10), dp(context, 4));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor(bgHex));
+        bg.setColor(bgColor);
         bg.setCornerRadius(dp(context, 8));
-        tv.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), bg, null));
+        tv.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor), bg, null));
         return tv;
     }
 
-    private static View createFooterShortcut(Context context, DeXVectorDrawables.SvgPathDrawable icon, String label, View.OnClickListener listener) {
+    private static View createFooterShortcut(Context context, DeXVectorDrawables.SvgPathDrawable icon, String label, ThemePalette palette, View.OnClickListener listener) {
         LinearLayout btn = new LinearLayout(context);
         btn.setOrientation(LinearLayout.HORIZONTAL);
         btn.setGravity(Gravity.CENTER);
         btn.setPadding(dp(context, 10), 0, dp(context, 10), 0);
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#242732"));
+        bg.setColor(palette.cardBg);
         bg.setCornerRadius(dp(context, 11));
-        btn.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), bg, null));
+        btn.setBackground(new RippleDrawable(ColorStateList.valueOf(palette.ripple), bg, null));
 
         ImageView iv = new ImageView(context);
         iv.setImageDrawable(icon);
@@ -368,7 +371,7 @@ public class DeXClockPopup {
 
         TextView tv = new TextView(context);
         tv.setText(label);
-        tv.setTextColor(Color.parseColor("#E6E9F2"));
+        tv.setTextColor(palette.textPrimary);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         tv.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams lpTv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

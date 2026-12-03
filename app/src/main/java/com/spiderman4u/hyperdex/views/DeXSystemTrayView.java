@@ -4,16 +4,22 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.BatteryManager;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -21,6 +27,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.spiderman4u.hyperdex.config.ConfigManager;
+import com.spiderman4u.hyperdex.config.ThemePalette;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -38,6 +45,13 @@ public class DeXSystemTrayView extends LinearLayout {
     private ImageView ivVolume;
     private ImageView ivScreenshot;
     private View vDesktopStrip;
+    private LinearLayout mediaPill;
+    private ImageView ivMediaArt;
+    private TextView tvMediaTitle;
+    private ImageView ivMediaPlayPause;
+    private GradientDrawable mediaPillBg;
+    private GradientDrawable notifBadgeBg;
+    private GradientDrawable desktopStripBg;
 
     private DeXVectorDrawables.BatteryDrawable batteryDrawable;
     private boolean isReceiverRegistered = false;
@@ -88,6 +102,12 @@ public class DeXSystemTrayView extends LinearLayout {
         int iconColor = Color.parseColor("#E1E2E8");
         int btnSize = dp(28);
 
+        // 0. macOS-style Now Playing Media Pill (visible when media session is active)
+        mediaPill = createMediaPill(context, iconColor);
+        LayoutParams lpMedia = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(26));
+        lpMedia.setMarginEnd(dp(6));
+        addView(mediaPill, lpMedia);
+
         // 1. Screenshot Quick Capture Icon [ • ]
         ivScreenshot = new ImageView(context);
         ivScreenshot.setPadding(dp(4), dp(4), dp(4), dp(4));
@@ -120,11 +140,11 @@ public class DeXSystemTrayView extends LinearLayout {
 
         vNotifBadge = new View(context);
         vNotifBadge.setId(com.spiderman4u.hyperdex.R.id.dex_tray_notif_badge);
-        GradientDrawable badgeBg = new GradientDrawable();
-        badgeBg.setShape(GradientDrawable.OVAL);
-        badgeBg.setColor(Color.parseColor("#0A84FF"));
-        badgeBg.setStroke(dp(1), Color.parseColor("#FF141518"));
-        vNotifBadge.setBackground(badgeBg);
+        notifBadgeBg = new GradientDrawable();
+        notifBadgeBg.setShape(GradientDrawable.OVAL);
+        notifBadgeBg.setColor(Color.parseColor("#0A84FF"));
+        notifBadgeBg.setStroke(dp(1), Color.parseColor("#FF141518"));
+        vNotifBadge.setBackground(notifBadgeBg);
         FrameLayout.LayoutParams lpBadge = new FrameLayout.LayoutParams(dp(7), dp(7));
         lpBadge.gravity = Gravity.TOP | Gravity.END;
         lpBadge.topMargin = dp(4);
@@ -210,10 +230,10 @@ public class DeXSystemTrayView extends LinearLayout {
         });
 
         vDesktopStrip = new View(context);
-        GradientDrawable stripBg = new GradientDrawable();
-        stripBg.setColor(Color.parseColor("#59FFFFFF"));
-        stripBg.setCornerRadius(dp(1.5f));
-        vDesktopStrip.setBackground(stripBg);
+        desktopStripBg = new GradientDrawable();
+        desktopStripBg.setColor(Color.parseColor("#59FFFFFF"));
+        desktopStripBg.setCornerRadius(dp(1.5f));
+        vDesktopStrip.setBackground(desktopStripBg);
         FrameLayout.LayoutParams lpPill = new FrameLayout.LayoutParams(dp(2.5f), dp(20));
         lpPill.gravity = Gravity.CENTER;
         desktopStripBtn.addView(vDesktopStrip, lpPill);
@@ -222,6 +242,158 @@ public class DeXSystemTrayView extends LinearLayout {
 
         updateResponsiveLayout();
         updateClock();
+        applyTheme(context);
+        updateMediaWidget();
+    }
+
+    public void applyTheme(Context context) {
+        if (context == null) return;
+        ThemePalette palette = ThemePalette.resolve(context);
+
+        ImageView[] icons = new ImageView[]{ivScreenshot, ivVolume, ivNotification, ivWifi};
+        for (ImageView iv : icons) {
+            if (iv != null && iv.getDrawable() instanceof DeXVectorDrawables.SvgPathDrawable) {
+                ((DeXVectorDrawables.SvgPathDrawable) iv.getDrawable()).setColor(palette.iconPrimary);
+            }
+        }
+        if (batteryDrawable != null) {
+            batteryDrawable.setColor(palette.iconPrimary);
+        }
+        if (tvBattery != null) tvBattery.setTextColor(palette.iconPrimary);
+        if (tvTime != null) tvTime.setTextColor(palette.textPrimary);
+        if (tvDate != null) tvDate.setTextColor(palette.textSecondary);
+        if (notifBadgeBg != null) {
+            notifBadgeBg.setColor(palette.accent);
+            notifBadgeBg.setStroke(dp(1), palette.badgeStroke);
+        }
+        if (desktopStripBg != null) {
+            desktopStripBg.setColor(palette.stripColor);
+        }
+        if (mediaPillBg != null) {
+            mediaPillBg.setColor(palette.cardBg);
+            mediaPillBg.setStroke(dp(1), palette.border);
+        }
+        if (mediaPill != null && mediaPill.getBackground() instanceof RippleDrawable) {
+            ((RippleDrawable) mediaPill.getBackground()).setColor(ColorStateList.valueOf(palette.ripple));
+        }
+        if (tvMediaTitle != null) {
+            tvMediaTitle.setTextColor(palette.textPrimary);
+        }
+        if (ivMediaPlayPause != null) {
+            boolean playing = DeXMediaPopup.getState().playing;
+            ivMediaPlayPause.setImageDrawable(playing
+                    ? DeXVectorDrawables.createPauseDrawable(palette.textPrimary)
+                    : DeXVectorDrawables.createPlayDrawable(palette.iconPrimary));
+        }
+    }
+
+    private LinearLayout createMediaPill(Context context, int iconColor) {
+        LinearLayout pill = new LinearLayout(context);
+        pill.setOrientation(HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(5), 0, dp(4), 0);
+        pill.setVisibility(View.GONE);
+
+        mediaPillBg = new GradientDrawable();
+        mediaPillBg.setColor(Color.parseColor("#2E3834"));
+        mediaPillBg.setCornerRadius(dp(13));
+        mediaPillBg.setStroke(dp(1), Color.parseColor("#24FFFFFF"));
+        RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), mediaPillBg, null);
+        pill.setBackground(ripple);
+        pill.setOnClickListener(v -> {
+            animateTapBounce(v);
+            if (ConfigManager.isFloatingPopupsEnabled(context)) {
+                DeXMediaPopup.show(context, v);
+            }
+        });
+
+        final int artRadius = dp(5);
+        ivMediaArt = new ImageView(context);
+        ivMediaArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        ivMediaArt.setClipToOutline(true);
+        ivMediaArt.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), artRadius);
+            }
+        });
+        GradientDrawable artBg = new GradientDrawable();
+        artBg.setColor(Color.parseColor("#2C323E"));
+        artBg.setCornerRadius(artRadius);
+        ivMediaArt.setBackground(artBg);
+        ivMediaArt.setImageDrawable(DeXVectorDrawables.createMusicNoteDrawable(iconColor));
+        pill.addView(ivMediaArt, new LayoutParams(dp(18), dp(18)));
+
+        tvMediaTitle = new TextView(context);
+        tvMediaTitle.setTextColor(Color.WHITE);
+        tvMediaTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        tvMediaTitle.setTypeface(null, Typeface.BOLD);
+        tvMediaTitle.setSingleLine(true);
+        tvMediaTitle.setEllipsize(TextUtils.TruncateAt.END);
+        tvMediaTitle.setMaxWidth(dp(106));
+        tvMediaTitle.setIncludeFontPadding(false);
+        LayoutParams lpTitle = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpTitle.setMarginStart(dp(6));
+        lpTitle.setMarginEnd(dp(2));
+        pill.addView(tvMediaTitle, lpTitle);
+
+        ivMediaPlayPause = new ImageView(context);
+        ivMediaPlayPause.setPadding(dp(3), dp(3), dp(3), dp(3));
+        ivMediaPlayPause.setImageDrawable(DeXVectorDrawables.createPlayDrawable(iconColor));
+        ivMediaPlayPause.setOnClickListener(v -> {
+            animateTapBounce(v);
+            DeXMediaPopup.sendCommand(context, "play_pause");
+        });
+        LayoutParams lpPlay = new LayoutParams(dp(22), dp(22));
+        lpPlay.setMarginStart(dp(2));
+        pill.addView(ivMediaPlayPause, lpPlay);
+
+        return pill;
+    }
+
+    public void updateMediaWidget() {
+        post(() -> {
+            if (mediaPill == null) return;
+            DeXMediaPopup.MediaState state = DeXMediaPopup.getState();
+            boolean enabled = ConfigManager.isMediaWidgetEnabled(getContext());
+            if (!enabled || !state.active) {
+                mediaPill.setVisibility(View.GONE);
+                return;
+            }
+            mediaPill.setVisibility(View.VISIBLE);
+            if (tvMediaTitle != null) {
+                tvMediaTitle.setText(!TextUtils.isEmpty(state.title) ? state.title : "Now Playing");
+            }
+            if (ivMediaArt != null) {
+                if (state.albumArt != null && !state.albumArt.isRecycled()) {
+                    ivMediaArt.setPadding(0, 0, 0, 0);
+                    ivMediaArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    ivMediaArt.setImageBitmap(state.albumArt);
+                } else {
+                    Drawable appIcon = null;
+                    if (!TextUtils.isEmpty(state.packageName)) {
+                        try {
+                            appIcon = getContext().getPackageManager().getApplicationIcon(state.packageName);
+                        } catch (Throwable ignored) {}
+                    }
+                    if (appIcon != null) {
+                        ivMediaArt.setPadding(dp(1), dp(1), dp(1), dp(1));
+                        ivMediaArt.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                        ivMediaArt.setImageDrawable(appIcon);
+                    } else {
+                        ivMediaArt.setPadding(dp(3), dp(3), dp(3), dp(3));
+                        ivMediaArt.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                        ivMediaArt.setImageDrawable(DeXVectorDrawables.createMusicNoteDrawable(Color.parseColor("#E1E2E8")));
+                    }
+                }
+            }
+            if (ivMediaPlayPause != null) {
+                ThemePalette palette = ThemePalette.resolve(getContext());
+                ivMediaPlayPause.setImageDrawable(state.playing
+                        ? DeXVectorDrawables.createPauseDrawable(palette.textPrimary)
+                        : DeXVectorDrawables.createPlayDrawable(palette.iconPrimary));
+            }
+        });
     }
 
     @Override
@@ -240,6 +412,9 @@ public class DeXSystemTrayView extends LinearLayout {
         }
         if (tvDate != null) {
             tvDate.setVisibility(isPortrait ? View.GONE : View.VISIBLE);
+        }
+        if (tvMediaTitle != null) {
+            tvMediaTitle.setVisibility(isPortrait ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -276,6 +451,12 @@ public class DeXSystemTrayView extends LinearLayout {
         post(() -> {
             if (vNotifBadge != null) {
                 vNotifBadge.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+            }
+            if (getParent() instanceof ViewGroup) {
+                View dock = ((ViewGroup) getParent()).findViewById(com.spiderman4u.hyperdex.R.id.dex_dock_apps);
+                if (dock instanceof DeXDockAppsView) {
+                    ((DeXDockAppsView) dock).updateNotificationBadges();
+                }
             }
         });
     }

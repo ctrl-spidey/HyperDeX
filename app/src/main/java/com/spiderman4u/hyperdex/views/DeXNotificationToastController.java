@@ -27,6 +27,7 @@ import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import com.spiderman4u.hyperdex.config.ConfigManager;
+import com.spiderman4u.hyperdex.config.ThemePalette;
 
 public class DeXNotificationToastController {
 
@@ -53,6 +54,8 @@ public class DeXNotificationToastController {
                     appIcon = pm.getApplicationIcon(ai);
                 } catch (Throwable ignored) {}
 
+                ThemePalette palette = ThemePalette.resolve(context);
+
                 // Build Glass Acrylic Toast View
                 final LinearLayout card = new LinearLayout(context);
                 card.setOrientation(LinearLayout.VERTICAL);
@@ -61,9 +64,9 @@ public class DeXNotificationToastController {
                 card.setPadding(padH, padV, padH, padV);
 
                 GradientDrawable bg = new GradientDrawable();
-                bg.setColor(Color.parseColor("#EB1C1E26"));
-                bg.setCornerRadius(dp(context, 14));
-                bg.setStroke(dp(context, 1), Color.parseColor("#38FFFFFF"));
+                bg.setColor(palette.toastBg);
+                bg.setCornerRadius(dp(context, Math.min(20, palette.popupRadiusDp)));
+                bg.setStroke(dp(context, 1), palette.border);
                 card.setBackground(bg);
                 card.setElevation(dp(context, 12));
 
@@ -76,13 +79,13 @@ public class DeXNotificationToastController {
                 if (appIcon != null) {
                     ivIcon.setImageDrawable(appIcon);
                 } else {
-                    ivIcon.setImageDrawable(DeXVectorDrawables.createBellDrawable(Color.parseColor("#0A84FF")));
+                    ivIcon.setImageDrawable(DeXVectorDrawables.createBellDrawable(palette.accent));
                 }
                 header.addView(ivIcon, new LinearLayout.LayoutParams(dp(context, 16), dp(context, 16)));
 
                 TextView tvApp = new TextView(context);
                 tvApp.setText(appLabel);
-                tvApp.setTextColor(Color.parseColor("#B0B3BE"));
+                tvApp.setTextColor(palette.textSecondary);
                 tvApp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
                 tvApp.setTypeface(null, Typeface.BOLD);
                 LinearLayout.LayoutParams lpApp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -91,7 +94,7 @@ public class DeXNotificationToastController {
 
                 TextView tvTime = new TextView(context);
                 tvTime.setText(!TextUtils.isEmpty(time) ? time : "now");
-                tvTime.setTextColor(Color.parseColor("#80838E"));
+                tvTime.setTextColor(palette.textMuted);
                 tvTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
                 header.addView(tvTime);
 
@@ -101,7 +104,7 @@ public class DeXNotificationToastController {
                 if (!TextUtils.isEmpty(title)) {
                     TextView tvTitle = new TextView(context);
                     tvTitle.setText(title);
-                    tvTitle.setTextColor(Color.WHITE);
+                    tvTitle.setTextColor(palette.textPrimary);
                     tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
                     tvTitle.setTypeface(null, Typeface.BOLD);
                     tvTitle.setMaxLines(1);
@@ -115,7 +118,7 @@ public class DeXNotificationToastController {
                 if (!TextUtils.isEmpty(text)) {
                     TextView tvBody = new TextView(context);
                     tvBody.setText(text);
-                    tvBody.setTextColor(Color.parseColor("#D0D3DC"));
+                    tvBody.setTextColor(palette.textSecondary);
                     tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                     tvBody.setMaxLines(2);
                     tvBody.setEllipsize(TextUtils.TruncateAt.END);

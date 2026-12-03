@@ -1,26 +1,32 @@
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="#F5F3E9">
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/companion_bg">
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="HyperDeX" android:textSize="36sp" android:fontFamily="serif" android:textColor="#262820" />
-    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#CAC8BC" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+      <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="HyperDeX" android:textSize="36sp" android:fontFamily="serif" android:textColor="@color/companion_title" />
+      <ImageView android:id="@+id/btn_app_theme" android:layout_width="42dp" android:layout_height="42dp" android:padding="9dp" android:contentDescription="Toggle app theme" />
+    </LinearLayout>
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/companion_divider" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="@integer/settings_orientation">
       <LinearLayout android:layout_width="@dimen/settings_intro_width" android:layout_height="wrap_content" android:orientation="vertical" android:paddingEnd="20dp" android:paddingTop="24dp">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Desktop mode" android:textSize="15sp" android:textColor="#53614C" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="30sp" android:id="@+id/tv_mode_title" android:textColor="#263925" android:fontFamily="serif" android:layout_marginTop="8dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="15sp" android:id="@+id/tv_mode_desc" android:textColor="#4E5449" android:layout_marginTop="6dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Desktop mode" android:textSize="15sp" android:textColor="@color/companion_kicker" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="30sp" android:id="@+id/tv_mode_title" android:textColor="@color/companion_mode_title" android:fontFamily="serif" android:layout_marginTop="8dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="15sp" android:id="@+id/tv_mode_desc" android:textColor="@color/companion_body" android:layout_marginTop="6dp" />
         <com.google.android.material.materialswitch.MaterialSwitch android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/switch_main_mode" android:text="Use Classic DeX" android:minHeight="56dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/btn_pin_home" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Add to Home screen" />
         <com.google.android.material.button.MaterialButton android:id="@+id/btn_check_updates" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Check for updates" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_compatibility" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Device compatibility" />
       </LinearLayout>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:paddingTop="24dp">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Desktop controls" android:textSize="24sp" android:fontFamily="serif" android:textColor="#283927" />
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#CAC8BC" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Desktop controls" android:textSize="24sp" android:fontFamily="serif" android:textColor="@color/companion_section" />
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/companion_divider" />
         <com.google.android.material.materialswitch.MaterialSwitch android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/switch_start_menu" android:text="App grid" android:textSize="16sp" android:minHeight="48dp" />
         <com.google.android.material.materialswitch.MaterialSwitch android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/switch_search_button" android:text="App search" android:textSize="16sp" android:minHeight="48dp" />
         <com.google.android.material.materialswitch.MaterialSwitch android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/switch_nav_buttons" android:text="Back, Home and Recents" android:textSize="16sp" android:minHeight="48dp" />
         <com.google.android.material.materialswitch.MaterialSwitch android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/switch_window_controls" android:text="Window title buttons" android:textSize="16sp" android:minHeight="48dp" />
         <com.google.android.material.materialswitch.MaterialSwitch android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/switch_floating_popups" android:text="Floating tray panels" android:textSize="16sp" android:minHeight="48dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Taskbar fit" android:textSize="24sp" android:fontFamily="serif" android:textColor="#283927" />
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#CAC8BC" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/switch_media_widget" android:text="Now Playing taskbar pill" android:textSize="16sp" android:minHeight="48dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_window_prefs" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Per-app window launch rules" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Taskbar fit" android:textSize="24sp" android:fontFamily="serif" android:textColor="@color/companion_section" />
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/companion_divider" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
           <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:text="Bar height" android:textSize="16sp" android:layout_weight="1" />
           <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textSize="14sp" android:id="@+id/tv_taskbar_height_val" android:fontFamily="monospace" />
@@ -46,9 +52,26 @@
           <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textSize="14sp" android:id="@+id/tv_taskbar_offset_val" android:fontFamily="monospace" />
         </LinearLayout>
         <SeekBar android:layout_width="match_parent" android:layout_height="48dp" android:id="@+id/seek_taskbar_offset" android:contentDescription="Bottom offset" />
-        <com.google.android.material.button.MaterialButton android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/btn_reset_defaults" android:text="Reset taskbar sizing" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Theme &amp; style" android:textSize="24sp" android:fontFamily="serif" android:textColor="@color/companion_section" android:layout_marginTop="16dp" />
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/companion_divider" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Theme mode" android:textSize="16sp" android:layout_marginTop="12dp" />
+        <LinearLayout android:id="@+id/layout_theme_modes" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Accent color" android:textSize="16sp" android:layout_marginTop="14dp" />
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:layout_marginTop="8dp">
+          <LinearLayout android:id="@+id/layout_accent_swatches" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" />
+        </HorizontalScrollView>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Surface tint" android:textSize="16sp" android:layout_marginTop="14dp" />
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:layout_marginTop="8dp">
+          <LinearLayout android:id="@+id/layout_surface_swatches" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" />
+        </HorizontalScrollView>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="14dp">
+          <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:text="Corner radius" android:textSize="16sp" android:layout_weight="1" />
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textSize="14sp" android:id="@+id/tv_taskbar_radius_val" android:fontFamily="monospace" />
+        </LinearLayout>
+        <SeekBar android:layout_width="match_parent" android:layout_height="48dp" android:id="@+id/seek_taskbar_radius" android:contentDescription="Corner radius" />
+        <com.google.android.material.button.MaterialButton android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/btn_reset_defaults" android:text="Reset taskbar sizing &amp; theme" />
         <com.google.android.material.button.MaterialButton android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/btn_restart" android:text="Restart Launcher and System UI" />
-      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="13sp" android:id="@+id/tv_footer_credit" android:textColor="#51584E" />
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="13sp" android:id="@+id/tv_footer_credit" android:textColor="@color/companion_footer" />
       </LinearLayout>
     </LinearLayout>
   </LinearLayout>

@@ -17,12 +17,17 @@ public final class Constants {
     public static final String PREF_SHOW_SEARCH_BUTTON = "pref_show_search_button";
     public static final String PREF_FLOATING_POPUPS = "pref_floating_popups";
     public static final String PREF_WINDOW_CONTROLS = "pref_window_controls";
+    public static final String PREF_MEDIA_WIDGET = "pref_media_widget";
     public static final String PREF_TASKBAR_HEIGHT = "pref_taskbar_height";
     public static final String PREF_ICON_SIZE = "pref_icon_size";
     public static final String PREF_ICON_SPACING = "pref_icon_spacing";
     public static final String PREF_TASKBAR_OPACITY = "pref_taskbar_opacity";
     public static final String PREF_TASKBAR_BOTTOM_OFFSET = "pref_taskbar_bottom_offset";
     public static final String PREF_PINNED_PACKAGES = "pref_pinned_packages";
+    public static final String PREF_THEME_MODE = "pref_theme_mode";
+    public static final String PREF_ACCENT_COLOR = "pref_accent_color";
+    public static final String PREF_SURFACE_COLOR = "pref_surface_color";
+    public static final String PREF_TASKBAR_RADIUS = "pref_taskbar_radius";
 
     public static final String ACTION_MODE_CHANGED = "com.spiderman4u.hyperdex.ACTION_MODE_CHANGED";
     public static final String ACTION_TOGGLE_MODE = "com.spiderman4u.hyperdex.ACTION_TOGGLE_MODE";
@@ -37,6 +42,8 @@ public final class Constants {
     public static final String ACTION_CLEAR_NOTIFICATIONS = "com.spiderman4u.hyperdex.ACTION_CLEAR_NOTIFICATIONS";
     public static final String ACTION_RESET_DOCK_BOTTOM = "com.spiderman4u.hyperdex.ACTION_RESET_DOCK_BOTTOM";
     public static final String ACTION_HIDE_TASK = "com.spiderman4u.hyperdex.ACTION_HIDE_TASK";
+    public static final String ACTION_MEDIA_STATE = "com.spiderman4u.hyperdex.ACTION_MEDIA_STATE";
+    public static final String ACTION_MEDIA_COMMAND = "com.spiderman4u.hyperdex.ACTION_MEDIA_COMMAND";
 
     public static final String AUTHORITY = "com.spiderman4u.hyperdex.provider";
     public static final String METHOD_GET_PREFS = "get_prefs";
@@ -48,8 +55,21 @@ public final class Constants {
     public static final int DEFAULT_ICON_SPACING = 6;      // dp
     public static final int DEFAULT_TASKBAR_OPACITY = 92;  // %
     public static final int DEFAULT_TASKBAR_BOTTOM_OFFSET = 0; // dp
+    public static final int DEFAULT_TASKBAR_RADIUS = 12; // dp
+    public static final int THEME_MODE_DARK = 0;
+    public static final int THEME_MODE_LIGHT = 1;
+    public static final int THEME_MODE_AUTO = 2;
+    public static final int DEFAULT_THEME_MODE = THEME_MODE_DARK;
+    public static final int DEFAULT_ACCENT_COLOR = 0xFFABD9A7;
+    public static final int DEFAULT_SURFACE_COLOR = 0xFF202825;
+
+    // Per-App Window Launch Preferences
+    public static final int WINDOW_PREF_DEFAULT = 0;
+    public static final int WINDOW_PREF_MAXIMIZED = 1;
+    public static final int WINDOW_PREF_FREEFORM = 2;
+    public static final int WINDOW_PREF_SAVED_SIZE = 3;
 
     // Developer Branding
     public static final String DEVELOPER_TAG = "@spideyHyperOS";
-    public static final String APP_VERSION_NAME = "1.1.27";
+    public static final String APP_VERSION_NAME = "1.1.28";
 }

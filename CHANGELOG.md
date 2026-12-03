@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.28
+
+- Added per-app unread notification badges on taskbar dock icons and left/right swipe-to-clear in the Notifications popup.
+- Added a macOS-style Now Playing taskbar pill and floating media popover with album art, live scrubbable progress bar, and playback controls.
+- Added live desktop theming (Dark, Light, and System Auto modes, accent color swatches, surface tint presets, and taskbar corner radius) plus a Light/Dark toggle in the companion app.
+- Added per-app window launch rules (Default, Maximized, Freeform, and Saved Window Size) accessible from taskbar icon long-press menus and the companion app.
+- Added a Device Compatibility checker screen and long-press removal for Classic DeX desktop shortcuts.
+
 ## v1.1.27
 
 - Fixed tapping newly added Classic DeX shortcuts so they open their apps correctly.

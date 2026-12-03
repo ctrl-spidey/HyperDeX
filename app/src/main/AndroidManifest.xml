@@ -7,6 +7,16 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
+    <queries>
+        <package android:name="com.miui.home" />
+        <package android:name="org.lsposed.manager" />
+        <package android:name="org.matrix.vector.manager" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/ic_hyperdex_logo"
@@ -28,6 +38,8 @@
         <meta-data
             android:name="xposedscope"
             android:resource="@xml/xposed_scope" />
+
+        <activity android:name=".ui.CompatibilityActivity" android:exported="false" />
 
         <!-- Main Configuration Activity -->
         <activity

@@ -175,6 +175,21 @@ public class DeXVectorDrawables {
     public static final String PATH_CLOCK =
             "M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zm0.5,-13H11v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z";
 
+    public static final String PATH_MUSIC_NOTE =
+            "M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z";
+
+    public static final String PATH_PLAY =
+            "M8,5.14v14l11,-7 -11,-7z";
+
+    public static final String PATH_PAUSE =
+            "M6,19h4V5H6v14zm8,-14v14h4V5h-4z";
+
+    public static final String PATH_SKIP_NEXT =
+            "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z";
+
+    public static final String PATH_SKIP_PREV =
+            "M6,6h2v12H6zm3.5,6l8.5,6V6z";
+
     public static SvgPathDrawable createWifiDrawable(int color) {
         return new SvgPathDrawable(PATH_WIFI, color, 24, 24);
     }
@@ -263,6 +278,26 @@ public class DeXVectorDrawables {
         return new SvgPathDrawable(PATH_CLOCK, color, 24, 24);
     }
 
+    public static SvgPathDrawable createMusicNoteDrawable(int color) {
+        return new SvgPathDrawable(PATH_MUSIC_NOTE, color, 24, 24);
+    }
+
+    public static SvgPathDrawable createPlayDrawable(int color) {
+        return new SvgPathDrawable(PATH_PLAY, color, 24, 24);
+    }
+
+    public static SvgPathDrawable createPauseDrawable(int color) {
+        return new SvgPathDrawable(PATH_PAUSE, color, 24, 24);
+    }
+
+    public static SvgPathDrawable createSkipNextDrawable(int color) {
+        return new SvgPathDrawable(PATH_SKIP_NEXT, color, 24, 24);
+    }
+
+    public static SvgPathDrawable createSkipPrevDrawable(int color) {
+        return new SvgPathDrawable(PATH_SKIP_PREV, color, 24, 24);
+    }
+
     /**
      * Authentic Samsung DeX Horizontal Battery Capsule Drawable
      * Body pill + tip + level fill + green charging lightning bolt
@@ -278,8 +313,10 @@ public class DeXVectorDrawables {
 
         private int level = 100;
         private boolean isCharging = false;
+        private int baseColor;
 
         public BatteryDrawable(int color) {
+            this.baseColor = color;
             strokePaint.setColor(color);
             strokePaint.setStyle(Paint.Style.STROKE);
 
@@ -290,6 +327,15 @@ public class DeXVectorDrawables {
             boltPaint.setStyle(Paint.Style.FILL);
         }
 
+        public void setColor(int color) {
+            this.baseColor = color;
+            strokePaint.setColor(color);
+            if (!isCharging && level > 20) {
+                fillPaint.setColor(color);
+            }
+            invalidateSelf();
+        }
+
         public void setLevelAndCharging(int level, boolean charging) {
             this.level = Math.max(0, Math.min(100, level));
             this.isCharging = charging;
@@ -298,7 +344,7 @@ public class DeXVectorDrawables {
             } else if (level <= 20) {
                 fillPaint.setColor(Color.parseColor("#FF453A")); // Red low battery
             } else {
-                fillPaint.setColor(Color.parseColor("#E1E2E8"));
+                fillPaint.setColor(baseColor);
             }
             invalidateSelf();
         }

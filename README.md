@@ -8,13 +8,25 @@ Two desktop layouts for rooted Xiaomi and Redmi tablets. Keep the centered **Hyp
 
 | Workstation | Classic DeX |
 | --- | --- |
-| Xiaomi’s stock desktop and centered dock | Full-width taskbar with running apps and a system tray |
-| Native launcher and window controls | Minimize, maximize, restore, and close from the window caption |
-| Switch back from the companion app or Quick Settings tile | Open the app grid, search by name, and adjust taskbar size and spacing |
+| Xiaomi’s stock desktop and centered dock | Full-width taskbar with running apps, notification badges, and a system tray |
+| Native launcher and window controls | Minimize, maximize, restore, close, and per-app launch rules (Maximized / Freeform / Saved Size) |
+| Switch back from the companion app or Quick Settings tile | macOS-style Now Playing pill, swipe-to-clear notifications, Control Center, and live Light/Dark/Accent theming |
 
 ## Screenshots
 
-Explore HyperDeX on a tablet, including the desktop layouts, windowed apps, and companion settings. Tap any image to view it at full resolution.
+Explore HyperDeX on a tablet, including the v1.1.28 desktop overlays, media controls, notifications, theming, and companion app. Tap any image to view it at full resolution.
+
+### Highlights in v1.1.28
+
+| Notifications & Dock Badges | macOS-style Media Player |
+| :---: | :---: |
+| <img src="docs/screenshots/v1.1.28-notifications.png" alt="HyperDeX dock notification badges and swipe-to-clear popup" width="100%"> | <img src="docs/screenshots/v1.1.28-media-player.png" alt="HyperDeX Now Playing taskbar pill and media popover" width="100%"> |
+| Control Center | Companion App (Dark Mode) |
+| <img src="docs/screenshots/v1.1.28-control-center.png" alt="HyperDeX Control Center" width="100%"> | <img src="docs/screenshots/v1.1.28-companion-dark.png" alt="HyperDeX companion app in dark mode" width="100%"> |
+
+### Theme & style customization
+
+<img src="docs/screenshots/v1.1.28-companion-light.png" alt="HyperDeX Theme and style controls" width="100%">
 
 ### Desktop experience
 

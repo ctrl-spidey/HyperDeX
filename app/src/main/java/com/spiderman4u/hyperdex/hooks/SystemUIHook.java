@@ -6,19 +6,27 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
 import android.hardware.input.InputManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
+import android.text.TextUtils;
 import android.view.InputEvent;
 import android.view.KeyEvent;
 
 import com.spiderman4u.hyperdex.config.ConfigManager;
 import com.spiderman4u.hyperdex.config.Constants;
 
+import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.function.Consumer;
 
 import de.robv.android.xposed.XC_MethodHook;
@@ -32,6 +40,11 @@ public class SystemUIHook {
     private static Context sContext = null;
     private static ClassLoader sClassLoader = null;
     private static volatile Object sNotificationListener = null;
+    private static MediaSessionManager sMediaSessionManager = null;
+    private static MediaController sActiveMediaController = null;
+    private static String sLastMediaArtKey = "";
+    private static int sLastBitmapGenId = -1;
+    private static byte[] sCachedMediaArtBytes = null;
 
     public static final String ACTION_NAV_TRIGGER = Constants.ACTION_NAV_TRIGGER;
     public static final String EXTRA_NAV_ACTION = Constants.EXTRA_NAV_ACTION;
@@ -146,7 +159,8 @@ public class SystemUIHook {
                     if (action == null) return;
 
                     int taskId = intent.getIntExtra("task_id", -1);
-                    handleNavAction(action, taskId);
+                    String pkg = intent.getStringExtra("pkg");
+                    handleNavAction(action, taskId, pkg);
                 }
             }, navFilter, Context.RECEIVER_EXPORTED);
 
@@ -168,17 +182,32 @@ public class SystemUIHook {
                 }
             }, dismissFilter, Context.RECEIVER_EXPORTED);
 
-            XposedBridge.log(TAG + "SystemUI Nav & Clear Receivers registered successfully");
+            IntentFilter mediaCmdFilter = new IntentFilter(Constants.ACTION_MEDIA_COMMAND);
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (intent == null) return;
+                    handleMediaCommand(intent);
+                }
+            }, mediaCmdFilter, Context.RECEIVER_EXPORTED);
+
+            initMediaSessionMonitor(context);
+
+            XposedBridge.log(TAG + "SystemUI Nav, Clear & Media Receivers registered successfully");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "Error registering receivers: " + t);
         }
     }
 
     public static void handleNavAction(String action) {
-        handleNavAction(action, -1);
+        handleNavAction(action, -1, null);
     }
 
     public static void handleNavAction(String action, int taskId) {
+        handleNavAction(action, taskId, null);
+    }
+
+    public static void handleNavAction(String action, int taskId, String pkg) {
         switch (action) {
             case "minimize_task":
                 WindowCaptionHook.performMinimize(sContext, taskId, null);
@@ -188,6 +217,9 @@ public class SystemUIHook {
                 break;
             case "close_task":
                 WindowCaptionHook.performClose(sContext, taskId, null);
+                break;
+            case "save_task_bounds":
+                WindowCaptionHook.saveTaskBoundsNow(sContext, taskId, pkg);
                 break;
             case "recents":
                 toggleRecents();
@@ -595,6 +627,261 @@ public class SystemUIHook {
             }).start();
         } catch (Throwable t) {
             XposedBridge.log(TAG + "injectKey " + keyCode + " failed: " + t);
+        }
+    }
+
+    private static final MediaController.Callback sMediaCallback = new MediaController.Callback() {
+        @Override
+        public void onPlaybackStateChanged(PlaybackState state) {
+            broadcastMediaState(false);
+        }
+
+        @Override
+        public void onMetadataChanged(MediaMetadata metadata) {
+            broadcastMediaState(true);
+        }
+
+        @Override
+        public void onSessionDestroyed() {
+            refreshActiveMediaSessions();
+        }
+    };
+
+    private static void initMediaSessionMonitor(Context context) {
+        if (context == null) return;
+        try {
+            sMediaSessionManager = (MediaSessionManager) context.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            if (sMediaSessionManager == null) return;
+            Handler mainHandler = new Handler(Looper.getMainLooper());
+            sMediaSessionManager.addOnActiveSessionsChangedListener(
+                    controllers -> updateActiveController(controllers),
+                    null,
+                    mainHandler
+            );
+            refreshActiveMediaSessions();
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "MediaSessionMonitor init failed: " + t);
+        }
+    }
+
+    private static void refreshActiveMediaSessions() {
+        if (sMediaSessionManager == null) return;
+        try {
+            updateActiveController(sMediaSessionManager.getActiveSessions(null));
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "refreshActiveMediaSessions failed: " + t);
+        }
+    }
+
+    private static void updateActiveController(List<MediaController> controllers) {
+        MediaController chosen = null;
+        if (controllers != null) {
+            for (MediaController mc : controllers) {
+                if (mc == null) continue;
+                PlaybackState ps = mc.getPlaybackState();
+                int state = ps != null ? ps.getState() : PlaybackState.STATE_NONE;
+                if (state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING) {
+                    chosen = mc;
+                    break;
+                }
+            }
+            if (chosen == null) {
+                for (MediaController mc : controllers) {
+                    if (mc == null) continue;
+                    PlaybackState ps = mc.getPlaybackState();
+                    int state = ps != null ? ps.getState() : PlaybackState.STATE_NONE;
+                    if (state == PlaybackState.STATE_PAUSED && !TextUtils.isEmpty(extractTitle(mc.getMetadata()))) {
+                        chosen = mc;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (sActiveMediaController != chosen) {
+            if (sActiveMediaController != null) {
+                try {
+                    sActiveMediaController.unregisterCallback(sMediaCallback);
+                } catch (Throwable ignored) {}
+            }
+            sActiveMediaController = chosen;
+            if (sActiveMediaController != null) {
+                try {
+                    sActiveMediaController.registerCallback(sMediaCallback, new Handler(Looper.getMainLooper()));
+                } catch (Throwable ignored) {}
+            } else {
+                sLastMediaArtKey = "";
+                sLastBitmapGenId = -1;
+                sCachedMediaArtBytes = null;
+            }
+        }
+        broadcastMediaState(true);
+    }
+
+    private static void handleMediaCommand(Intent intent) {
+        String cmd = intent.getStringExtra("cmd");
+        if (cmd == null) return;
+
+        if ("request_sync".equals(cmd)) {
+            if (sActiveMediaController == null) {
+                refreshActiveMediaSessions();
+            } else {
+                broadcastMediaState(true);
+            }
+            return;
+        }
+
+        if (sActiveMediaController == null) {
+            refreshActiveMediaSessions();
+        }
+        MediaController mc = sActiveMediaController;
+        if (mc == null) return;
+
+        try {
+            MediaController.TransportControls controls = mc.getTransportControls();
+            switch (cmd) {
+                case "play_pause": {
+                    PlaybackState ps = mc.getPlaybackState();
+                    int st = ps != null ? ps.getState() : PlaybackState.STATE_NONE;
+                    if (st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING) {
+                        controls.pause();
+                    } else {
+                        controls.play();
+                    }
+                    break;
+                }
+                case "next":
+                    controls.skipToNext();
+                    break;
+                case "prev":
+                    controls.skipToPrevious();
+                    break;
+                case "seek": {
+                    long pos = intent.getLongExtra("seek_pos", 0L);
+                    controls.seekTo(Math.max(0L, pos));
+                    break;
+                }
+            }
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "handleMediaCommand failed: " + t);
+        }
+    }
+
+    private static String extractTitle(MediaMetadata meta) {
+        if (meta == null) return "";
+        String t = meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+        if (TextUtils.isEmpty(t)) t = meta.getString(MediaMetadata.METADATA_KEY_TITLE);
+        return t != null ? t.trim() : "";
+    }
+
+    private static String extractArtist(MediaMetadata meta) {
+        if (meta == null) return "";
+        String a = meta.getString(MediaMetadata.METADATA_KEY_ARTIST);
+        if (TextUtils.isEmpty(a)) a = meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+        if (TextUtils.isEmpty(a)) a = meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+        return a != null ? a.trim() : "";
+    }
+
+    private static void broadcastMediaState(boolean forceIncludeArt) {
+        if (sContext == null) return;
+        try {
+            Intent intent = new Intent(Constants.ACTION_MEDIA_STATE);
+            intent.setPackage(Constants.PKG_LAUNCHER);
+
+            MediaController mc = sActiveMediaController;
+            if (mc == null) {
+                intent.putExtra("active", false);
+                sContext.sendBroadcast(intent);
+                return;
+            }
+
+            MediaMetadata meta = mc.getMetadata();
+            PlaybackState ps = mc.getPlaybackState();
+            String pkg = mc.getPackageName() != null ? mc.getPackageName() : "";
+            String title = extractTitle(meta);
+            String artist = extractArtist(meta);
+            int state = ps != null ? ps.getState() : PlaybackState.STATE_NONE;
+            boolean playing = state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING;
+            long duration = meta != null ? Math.max(0L, meta.getLong(MediaMetadata.METADATA_KEY_DURATION)) : 0L;
+            long position = ps != null ? Math.max(0L, ps.getPosition()) : 0L;
+            float speed = ps != null ? ps.getPlaybackSpeed() : 1.0f;
+            long updateTime = ps != null ? ps.getLastPositionUpdateTime() : SystemClock.elapsedRealtime();
+
+            if (TextUtils.isEmpty(title) && !playing) {
+                intent.putExtra("active", false);
+                sContext.sendBroadcast(intent);
+                return;
+            }
+
+            intent.putExtra("active", true);
+            intent.putExtra("pkg", pkg);
+            intent.putExtra("title", !TextUtils.isEmpty(title) ? title : "Now Playing");
+            intent.putExtra("artist", artist);
+            intent.putExtra("playing", playing);
+            intent.putExtra("duration", duration);
+            intent.putExtra("position", position);
+            intent.putExtra("speed", speed);
+            intent.putExtra("update_time", updateTime);
+
+            String artKey = pkg + "|" + title + "|" + artist;
+            Bitmap bmp = meta != null ? meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) : null;
+            if (bmp == null && meta != null) {
+                bmp = meta.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            }
+            if (bmp == null && meta != null) {
+                bmp = meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+            }
+
+            boolean trackChanged = !artKey.equals(sLastMediaArtKey);
+            int genId = bmp != null ? bmp.getGenerationId() : -1;
+            if (bmp == null) {
+                if (trackChanged || sCachedMediaArtBytes != null || forceIncludeArt) {
+                    sLastMediaArtKey = artKey;
+                    sLastBitmapGenId = -1;
+                    sCachedMediaArtBytes = null;
+                    intent.putExtra("clear_art", true);
+                }
+            } else if (trackChanged || genId != sLastBitmapGenId || forceIncludeArt) {
+                if (trackChanged || genId != sLastBitmapGenId || sCachedMediaArtBytes == null) {
+                    sCachedMediaArtBytes = compressThumbnail(bmp);
+                    sLastMediaArtKey = artKey;
+                    sLastBitmapGenId = genId;
+                }
+                if (sCachedMediaArtBytes != null) {
+                    intent.putExtra("art_bytes", sCachedMediaArtBytes);
+                } else {
+                    intent.putExtra("clear_art", true);
+                }
+            }
+
+            sContext.sendBroadcast(intent);
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "broadcastMediaState failed: " + t);
+        }
+    }
+
+    private static byte[] compressThumbnail(Bitmap src) {
+        if (src == null || src.isRecycled()) return null;
+        try {
+            int maxDim = 96;
+            int w = src.getWidth();
+            int h = src.getHeight();
+            if (w <= 0 || h <= 0) return null;
+            Bitmap scaled = src;
+            if (w > maxDim || h > maxDim) {
+                float scale = Math.min((float) maxDim / w, (float) maxDim / h);
+                int nw = Math.max(1, Math.round(w * scale));
+                int nh = Math.max(1, Math.round(h * scale));
+                scaled = Bitmap.createScaledBitmap(src, nw, nh, true);
+            }
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            scaled.compress(Bitmap.CompressFormat.JPEG, 82, baos);
+            if (scaled != src) {
+                scaled.recycle();
+            }
+            return baos.toByteArray();
+        } catch (Throwable t) {
+            return null;
         }
     }
 }

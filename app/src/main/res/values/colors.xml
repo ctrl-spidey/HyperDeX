@@ -11,4 +11,13 @@
     <color name="text_secondary">#9DA1B0</color>
     <color name="accent_green">#00E676</color>
     <color name="accent_red">#FF5252</color>
+
+    <color name="companion_bg">#F5F3E9</color>
+    <color name="companion_title">#262820</color>
+    <color name="companion_divider">#CAC8BC</color>
+    <color name="companion_kicker">#53614C</color>
+    <color name="companion_mode_title">#263925</color>
+    <color name="companion_body">#4E5449</color>
+    <color name="companion_section">#283927</color>
+    <color name="companion_footer">#51584E</color>
 </resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.HyperDeX" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#8FD4A4</item>
+        <item name="colorOnPrimary">#0F2418</item>
+        <item name="colorSecondary">#A7C2B3</item>
+        <item name="android:statusBarColor">@color/companion_bg</item>
+        <item name="android:navigationBarColor">@color/companion_bg</item>
+        <item name="android:windowBackground">@color/companion_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

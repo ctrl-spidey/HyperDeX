@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 
 import com.spiderman4u.hyperdex.R;
 import com.spiderman4u.hyperdex.config.ConfigManager;
+import com.spiderman4u.hyperdex.config.ThemePalette;
 
 public class DeXTaskbarView extends FrameLayout {
 
@@ -80,6 +81,7 @@ public class DeXTaskbarView extends FrameLayout {
 
         if (navButtonsView != null) {
             navButtonsView.updateVisibilityConfig(context);
+            navButtonsView.applyTheme(context);
             ViewGroup.LayoutParams lp = navButtonsView.getLayoutParams();
             if (lp instanceof LayoutParams) {
                 ((LayoutParams) lp).height = barHeightPx;
@@ -105,17 +107,18 @@ public class DeXTaskbarView extends FrameLayout {
                 ((LayoutParams) lp).height = barHeightPx;
                 systemTrayView.setLayoutParams(lp);
             }
+            systemTrayView.applyTheme(context);
+            systemTrayView.updateMediaWidget();
         }
     }
 
     private void applySurface(Context context) {
-        int opacity = ConfigManager.getTaskbarOpacity(context);
-        int alpha = Math.round(opacity * 255 / 100f);
-        int corner = dp(context, 12);
+        ThemePalette palette = ThemePalette.resolve(context);
+        int corner = dp(context, palette.taskbarRadiusDp);
         GradientDrawable surface = new GradientDrawable();
-        surface.setColor(Color.argb(alpha, 0x20, 0x28, 0x25));
+        surface.setColor(palette.taskbarBg);
         surface.setCornerRadii(new float[]{corner, corner, corner, corner, 0f, 0f, 0f, 0f});
-        surface.setStroke(dp(context, 1), 0x24FFFFFF);
+        surface.setStroke(dp(context, 1), palette.border);
         setBackground(surface);
     }
 
@@ -192,7 +195,14 @@ public class DeXTaskbarView extends FrameLayout {
     @Override
     protected void onConfigurationChanged(android.content.res.Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        Context ctx = getContext();
+        if (ctx != null) {
+            applySurface(ctx);
+            if (navButtonsView != null) navButtonsView.applyTheme(ctx);
+            if (dockAppsView != null) dockAppsView.reloadApps(ctx);
+        }
         if (systemTrayView != null) {
+            if (ctx != null) systemTrayView.applyTheme(ctx);
             systemTrayView.updateResponsiveLayout();
         }
         requestLayout();
@@ -231,6 +241,11 @@ public class DeXTaskbarView extends FrameLayout {
                 if (systemTrayView != null) {
                     systemTrayView.updateNotificationBadge(0);
                 }
+            } else if (com.spiderman4u.hyperdex.config.Constants.ACTION_MEDIA_STATE.equals(action)) {
+                DeXMediaPopup.updateFromIntent(intent);
+                if (systemTrayView != null) {
+                    systemTrayView.updateMediaWidget();
+                }
             }
         }
     };
@@ -244,6 +259,7 @@ public class DeXTaskbarView extends FrameLayout {
                 filter.addAction(com.spiderman4u.hyperdex.config.Constants.ACTION_NEW_NOTIFICATION);
                 filter.addAction(com.spiderman4u.hyperdex.config.Constants.ACTION_REMOVE_NOTIFICATION);
                 filter.addAction(com.spiderman4u.hyperdex.config.Constants.ACTION_CLEAR_NOTIFICATIONS);
+                filter.addAction(com.spiderman4u.hyperdex.config.Constants.ACTION_MEDIA_STATE);
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                     getContext().registerReceiver(mNotifReceiver, filter, Context.RECEIVER_EXPORTED);
                 } else {
@@ -254,6 +270,10 @@ public class DeXTaskbarView extends FrameLayout {
         }
         if (systemTrayView != null) {
             systemTrayView.updateNotificationBadge(DeXNotificationPopup.getCount());
+            systemTrayView.updateMediaWidget();
+        }
+        if (getContext() != null) {
+            DeXMediaPopup.sendCommand(getContext(), "request_sync");
         }
     }
 

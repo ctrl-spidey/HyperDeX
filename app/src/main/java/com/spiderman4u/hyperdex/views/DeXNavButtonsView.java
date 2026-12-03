@@ -16,6 +16,7 @@ import android.widget.LinearLayout;
 
 import com.spiderman4u.hyperdex.R;
 import com.spiderman4u.hyperdex.config.ConfigManager;
+import com.spiderman4u.hyperdex.config.ThemePalette;
 import com.spiderman4u.hyperdex.hooks.SystemUIHook;
 
 import java.lang.reflect.Method;
@@ -113,6 +114,25 @@ public class DeXNavButtonsView extends LinearLayout {
         addView(btnBack);
 
         updateVisibilityConfig(context);
+        applyTheme(context);
+    }
+
+    public void applyTheme(Context context) {
+        if (context == null) return;
+        ThemePalette palette = ThemePalette.resolve(context);
+        ImageView[] buttons = new ImageView[]{btnApps, btnSearch, btnRecents, btnHome, btnBack};
+        for (ImageView btn : buttons) {
+            if (btn == null) continue;
+            if (btn.getDrawable() instanceof DeXVectorDrawables.SvgPathDrawable) {
+                ((DeXVectorDrawables.SvgPathDrawable) btn.getDrawable()).setColor(palette.iconPrimary);
+            }
+            if (btn.getBackground() instanceof RippleDrawable) {
+                ((RippleDrawable) btn.getBackground()).setColor(ColorStateList.valueOf(palette.ripple));
+            }
+        }
+        if (appGridDivider != null) {
+            appGridDivider.setBackgroundColor(palette.divider);
+        }
     }
 
     private void bounce(View v) {

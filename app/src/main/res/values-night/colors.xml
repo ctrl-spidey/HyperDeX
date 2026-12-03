@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="companion_bg">#101916</color>
+    <color name="companion_title">#EDF4F0</color>
+    <color name="companion_divider">#2B3B33</color>
+    <color name="companion_kicker">#9EB6AA</color>
+    <color name="companion_mode_title">#D5EBDD</color>
+    <color name="companion_body">#B1C4BB</color>
+    <color name="companion_section">#A7EAC6</color>
+    <color name="companion_footer">#8EA298</color>
+</resources>

@@ -24,6 +24,7 @@ import android.view.WindowManager;
 import android.widget.ImageButton;
 
 import com.spiderman4u.hyperdex.config.ConfigManager;
+import com.spiderman4u.hyperdex.config.Constants;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -582,6 +583,10 @@ public class WindowCaptionHook {
         TaskData taskData = new TaskData(taskId, appName, dotObj, isTaskFullscreen(dotObj));
         sDotToTaskDataMap.put(dotObj, taskData);
 
+        if (taskId > 0 && appName != null && !appName.isEmpty()) {
+            maybeApplyLaunchPref(dotObj, taskId, appName);
+        }
+
         try {
             Object host = XposedHelpers.getObjectField(dotObj, "mMiuiDecorationRootViewHost");
             if (host != null) {
@@ -926,6 +931,16 @@ public class WindowCaptionHook {
     }
 
     public static void performClose(Context context, int taskId, Object dotInstance) {
+        if (taskId > 0) {
+            sAppliedLaunchPrefTasks.remove(taskId);
+        }
+        Object resolvedDot = dotInstance != null ? dotInstance : findDotByTaskId(taskId);
+        if (context != null && resolvedDot != null) {
+            TaskData td = sDotToTaskDataMap.get(resolvedDot);
+            if (td != null && td.appName != null && !isTaskFullscreen(resolvedDot)) {
+                saveTaskBoundsIfPreferred(context, td.appName, resolvedDot);
+            }
+        }
         if (dotInstance != null) {
             try {
                 Object clickListener = XposedHelpers.getObjectField(dotInstance, "mOnMiuiCaptionClickListener");
@@ -952,6 +967,9 @@ public class WindowCaptionHook {
     }
 
     private static final java.util.Set<Integer> sMinimizingTasks =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static final java.util.Set<Integer> sAppliedLaunchPrefTasks =
             java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static final Map<Integer, Long> sDesktopHideDeadlines =
@@ -1049,6 +1067,12 @@ public class WindowCaptionHook {
                 }
             }
             if (!sMinimizingTasks.add(id)) return;
+            if (dot != null) {
+                TaskData td = sDotToTaskDataMap.get(dot);
+                if (td != null && td.appName != null && !isTaskFullscreen(dot)) {
+                    saveTaskBoundsIfPreferred(context, td.appName, dot);
+                }
+            }
             try {
                 if (dot != null) {
                     Object controller = XposedHelpers.getObjectField(dot, "mMiuiDecorationController");
@@ -1246,6 +1270,12 @@ public class WindowCaptionHook {
     public static void performMaximize(Context context, int taskId, Object dotInstance, View captionView) {
         if (dotInstance == null) return;
         boolean currentlyFullscreen = isTaskFullscreen(dotInstance);
+        if (!currentlyFullscreen && context != null) {
+            TaskData td = sDotToTaskDataMap.get(dotInstance);
+            if (td != null && td.appName != null) {
+                saveTaskBoundsIfPreferred(context, td.appName, dotInstance);
+            }
+        }
         XposedBridge.log(TAG + "performMaximize taskId=" + taskId + " currentlyFullscreen=" + currentlyFullscreen);
 
         try {
@@ -1497,6 +1527,136 @@ public class WindowCaptionHook {
             }
         } catch (Throwable ignored) {}
         return null;
+    }
+
+    private static Object findDotByTaskId(int taskId) {
+        if (taskId <= 0) return null;
+        for (Map.Entry<Object, TaskData> entry : sDotToTaskDataMap.entrySet()) {
+            if (entry.getValue() != null && entry.getValue().taskId == taskId) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    private static void maybeApplyLaunchPref(Object dotObj, int taskId, String pkg) {
+        if (!sAppliedLaunchPrefTasks.add(taskId)) return;
+        Context context = getDotContext(dotObj);
+        if (context == null || !ConfigManager.shouldApplyDeXTaskbar(context)) return;
+
+        ConfigManager.AppWindowPref pref = ConfigManager.getAppWindowPref(context, pkg);
+        if (pref == null || pref.mode == Constants.WINDOW_PREF_DEFAULT) return;
+
+        Handler handler = new Handler(Looper.getMainLooper());
+        handler.postDelayed(() -> {
+            try {
+                TaskData td = sDotToTaskDataMap.get(dotObj);
+                if (td == null || td.taskId != taskId) return;
+                Context ctx = getDotContext(dotObj);
+                if (ctx == null || !ConfigManager.shouldApplyDeXTaskbar(ctx)) return;
+
+                boolean fs = isTaskFullscreen(dotObj);
+                if (pref.mode == Constants.WINDOW_PREF_MAXIMIZED) {
+                    if (!fs) {
+                        performMaximize(ctx, taskId, dotObj, null);
+                    }
+                } else if (pref.mode == Constants.WINDOW_PREF_FREEFORM) {
+                    if (fs) {
+                        performMaximize(ctx, taskId, dotObj, null);
+                    }
+                } else if (pref.mode == Constants.WINDOW_PREF_SAVED_SIZE) {
+                    if (pref.hasBounds()) {
+                        Rect target = pref.toRect();
+                        if (fs) {
+                            performMaximize(ctx, taskId, dotObj, null);
+                            handler.postDelayed(() -> applyTaskBounds(dotObj, target), 220);
+                        } else if (!boundsRoughlyEqual(getTaskBounds(dotObj), target)) {
+                            applyTaskBounds(dotObj, target);
+                        }
+                    } else if (!fs) {
+                        saveTaskBoundsIfPreferred(ctx, pkg, dotObj);
+                    }
+                }
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + "maybeApplyLaunchPref failed: " + t);
+            }
+        }, 120);
+    }
+
+    private static boolean boundsRoughlyEqual(Rect a, Rect b) {
+        if (a == null || b == null) return false;
+        return Math.abs(a.left - b.left) <= 16
+                && Math.abs(a.top - b.top) <= 16
+                && Math.abs(a.width() - b.width()) <= 16
+                && Math.abs(a.height() - b.height()) <= 16;
+    }
+
+    private static void applyTaskBounds(Object dotObj, Rect targetBounds) {
+        if (dotObj == null || targetBounds == null || targetBounds.width() <= 100 || targetBounds.height() <= 100) {
+            return;
+        }
+        try {
+            Object taskInfo = XposedHelpers.getObjectField(dotObj, "mRunningTaskInfo");
+            if (taskInfo == null) return;
+            Object token = XposedHelpers.getObjectField(taskInfo, "token");
+            if (token == null) return;
+
+            Object taskOrg = null;
+            try {
+                taskOrg = XposedHelpers.getObjectField(dotObj, "mTaskOrganizer");
+            } catch (Throwable ignored) {}
+            if (taskOrg == null) {
+                try {
+                    Object clickListener = XposedHelpers.getObjectField(dotObj, "mOnMiuiCaptionClickListener");
+                    if (clickListener != null) {
+                        taskOrg = XposedHelpers.getObjectField(clickListener, "mShellTaskOrganizer");
+                    }
+                } catch (Throwable ignored) {}
+            }
+            if (taskOrg == null) return;
+
+            Class<?> wctCls = Class.forName("android.window.WindowContainerTransaction");
+            Object wct = wctCls.newInstance();
+            XposedHelpers.callMethod(wct, "setBounds", token, targetBounds);
+            XposedHelpers.callMethod(taskOrg, "applyTransaction", wct);
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "applyTaskBounds failed: " + t);
+        }
+    }
+
+    private static void saveTaskBoundsIfPreferred(Context context, String pkg, Object dotObj) {
+        if (context == null || pkg == null || dotObj == null) return;
+        ConfigManager.AppWindowPref pref = ConfigManager.getAppWindowPref(context, pkg);
+        if (pref == null || pref.mode != Constants.WINDOW_PREF_SAVED_SIZE) return;
+        Rect bounds = getTaskBounds(dotObj);
+        if (bounds != null && bounds.width() > 100 && bounds.height() > 100) {
+            ConfigManager.setAppWindowSavedBounds(context, pkg, bounds);
+        }
+    }
+
+    public static void saveTaskBoundsNow(Context context, int taskId, String pkg) {
+        if (context == null) return;
+        Object dot = findDotByTaskId(taskId);
+        if (dot == null && pkg != null) {
+            for (Map.Entry<Object, TaskData> entry : sDotToTaskDataMap.entrySet()) {
+                TaskData td = entry.getValue();
+                if (td != null && pkg.equals(td.appName)) {
+                    dot = entry.getKey();
+                    break;
+                }
+            }
+        }
+        if (dot == null) return;
+        String resolvedPkg = pkg;
+        if (resolvedPkg == null) {
+            TaskData td = sDotToTaskDataMap.get(dot);
+            if (td != null) resolvedPkg = td.appName;
+        }
+        if (resolvedPkg == null || isTaskFullscreen(dot)) return;
+        Rect bounds = getTaskBounds(dot);
+        if (bounds != null && bounds.width() > 100 && bounds.height() > 100) {
+            ConfigManager.setAppWindowSavedBounds(context, resolvedPkg, bounds);
+        }
     }
 
     private static int dp(Context context, float val) {

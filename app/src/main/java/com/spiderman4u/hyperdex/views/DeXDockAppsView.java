@@ -37,6 +37,7 @@ import android.widget.TextView;
 import com.spiderman4u.hyperdex.R;
 import com.spiderman4u.hyperdex.config.ConfigManager;
 import com.spiderman4u.hyperdex.config.Constants;
+import com.spiderman4u.hyperdex.config.ThemePalette;
 import com.spiderman4u.hyperdex.hooks.LauncherDockHook;
 
 import java.lang.reflect.Method;
@@ -251,6 +252,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
     private void updateRunningDotsUi() {
         if (appsContainer == null) return;
         Context context = getContext();
+        ThemePalette palette = ThemePalette.resolve(context);
         for (int i = 0; i < appsContainer.getChildCount(); i++) {
             View itemContainer = appsContainer.getChildAt(i);
             if (itemContainer instanceof ViewGroup) {
@@ -265,6 +267,9 @@ public class DeXDockAppsView extends HorizontalScrollView {
                     View highlight = vg.findViewById(R.id.dex_app_highlight);
                     if (highlight != null) {
                         highlight.setVisibility(isFocused ? View.VISIBLE : View.INVISIBLE);
+                        if (highlight.getBackground() instanceof GradientDrawable) {
+                            ((GradientDrawable) highlight.getBackground()).setColor(palette.accentSoft);
+                        }
                     }
 
                     View dot = vg.findViewById(R.id.dex_running_dot);
@@ -281,7 +286,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
                             }
                             if (dot.getBackground() instanceof GradientDrawable) {
                                 GradientDrawable gd = (GradientDrawable) dot.getBackground();
-                                gd.setColor(isFocused ? 0xFFABD9A7 : (isVisible ? 0xFFDBE6DE : 0xA6DBE6DE));
+                                gd.setColor(isFocused ? palette.accent : (isVisible ? palette.dotVisible : palette.dotMinimized));
                             }
                         }
                     }
@@ -321,6 +326,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
 
         boolean showingPinned = false;
         boolean separated = false;
+        ThemePalette palette = ThemePalette.resolve(context);
         for (String pkg : displayList) {
             Drawable iconDrawable = null;
             try {
@@ -333,10 +339,10 @@ public class DeXDockAppsView extends HorizontalScrollView {
             boolean isFocused = pkg.equals(mFocusedTaskPkg);
             boolean isVisible = mVisibleTaskPkgs.contains(pkg);
 
-            View appItem = createAppIconView(context, pkg, iconDrawable, iconSizePx, barHeightPx, spacingPx, isPinned, isRunning, isFocused, isVisible);
+            View appItem = createAppIconView(context, pkg, iconDrawable, iconSizePx, barHeightPx, spacingPx, isPinned, isRunning, isFocused, isVisible, palette);
             if (!isPinned && showingPinned && !separated) {
                 View divider = new View(context);
-                divider.setBackgroundColor(0x42FFFFFF);
+                divider.setBackgroundColor(palette.divider);
                 LinearLayout.LayoutParams dividerLayout =
                         new LinearLayout.LayoutParams(dp(context, 1), dp(context, 20));
                 dividerLayout.setMarginStart(dp(context, 6));
@@ -388,7 +394,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
         return defaults;
     }
 
-    private View createAppIconView(Context context, String pkg, Drawable icon, int iconSizePx, int barHeightPx, int spacingPx, boolean isPinned, boolean isRunning, boolean isFocused, boolean isVisible) {
+    private View createAppIconView(Context context, String pkg, Drawable icon, int iconSizePx, int barHeightPx, int spacingPx, boolean isPinned, boolean isRunning, boolean isFocused, boolean isVisible, ThemePalette palette) {
         FrameLayout itemContainer = new FrameLayout(context);
         itemContainer.setTag(pkg);
         LinearLayout.LayoutParams containerLp = new LinearLayout.LayoutParams(
@@ -402,7 +408,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(dp(context, 8));
 
-        ColorStateList rippleColor = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"));
+        ColorStateList rippleColor = ColorStateList.valueOf(palette.ripple);
         RippleDrawable ripple = new RippleDrawable(rippleColor, null, mask);
         itemContainer.setBackground(ripple);
 
@@ -410,7 +416,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
         View activeHighlight = new View(context);
         activeHighlight.setId(R.id.dex_app_highlight);
         GradientDrawable hiBg = new GradientDrawable();
-        hiBg.setColor(0x30ABD9A7);
+        hiBg.setColor(palette.accentSoft);
         hiBg.setCornerRadius(dp(context, 8));
         activeHighlight.setBackground(hiBg);
         activeHighlight.setVisibility(isFocused ? View.VISIBLE : View.INVISIBLE);
@@ -433,7 +439,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
         View dot = new View(context);
         dot.setId(R.id.dex_running_dot);
         GradientDrawable dotBg = new GradientDrawable();
-        dotBg.setColor(isFocused ? 0xFFABD9A7 : (isVisible ? 0xFFDBE6DE : 0xA6DBE6DE));
+        dotBg.setColor(isFocused ? palette.accent : (isVisible ? palette.dotVisible : palette.dotMinimized));
         dotBg.setCornerRadius(dp(context, 1.5f));
         dot.setBackground(dotBg);
 
@@ -445,6 +451,32 @@ public class DeXDockAppsView extends HorizontalScrollView {
         lpDot.bottomMargin = dp(context, 2);
         dot.setVisibility(isRunning ? View.VISIBLE : View.GONE);
         itemContainer.addView(dot, lpDot);
+
+        // Unread Notification Count Badge
+        TextView notifBadge = new TextView(context);
+        notifBadge.setId(R.id.dex_app_notif_badge);
+        notifBadge.setTextColor(Color.WHITE);
+        notifBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        notifBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+        notifBadge.setGravity(Gravity.CENTER);
+        notifBadge.setIncludeFontPadding(false);
+        notifBadge.setPadding(dp(context, 3), 0, dp(context, 3), 0);
+        notifBadge.setMinWidth(dp(context, 15));
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setColor(Color.parseColor("#FF3B30"));
+        badgeBg.setCornerRadius(dp(context, 8));
+        badgeBg.setStroke(dp(context, 1), palette.badgeStroke);
+        notifBadge.setBackground(badgeBg);
+        FrameLayout.LayoutParams lpBadge = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(context, 15)
+        );
+        lpBadge.gravity = Gravity.TOP | Gravity.END;
+        lpBadge.topMargin = dp(context, 3);
+        lpBadge.rightMargin = dp(context, 3);
+        int notifCount = DeXNotificationPopup.getCountForPackage(pkg);
+        applyBadgeState(notifBadge, notifCount);
+        itemContainer.addView(notifBadge, lpBadge);
 
         // Click: Instant 0ms response, macOS spring bounce + toggle minimize/restore
         itemContainer.setOnClickListener(v -> {
@@ -469,6 +501,29 @@ public class DeXDockAppsView extends HorizontalScrollView {
     }
 
     // 4. Instant 0ms Minimize & Restore Toggle
+    public void updateNotificationBadges() {
+        if (appsContainer == null) return;
+        Map<String, Integer> counts = DeXNotificationPopup.getPackageCounts();
+        for (int i = 0; i < appsContainer.getChildCount(); i++) {
+            View child = appsContainer.getChildAt(i);
+            Object tag = child.getTag();
+            if (!(tag instanceof String)) continue;
+            TextView badge = child.findViewById(R.id.dex_app_notif_badge);
+            if (badge == null) continue;
+            Integer count = counts.get((String) tag);
+            applyBadgeState(badge, count != null ? count : 0);
+        }
+    }
+
+    private void applyBadgeState(TextView badge, int count) {
+        if (count <= 0) {
+            badge.setVisibility(View.GONE);
+        } else {
+            badge.setText(count > 9 ? "9+" : String.valueOf(count));
+            badge.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void handleAppClickInstant(Context context, String pkg, View anchorView) {
         if (context == null || TextUtils.isEmpty(pkg)) return;
 
@@ -574,12 +629,11 @@ public class DeXDockAppsView extends HorizontalScrollView {
             Intent launchIntent = pm.getLaunchIntentForPackage(pkg);
             if (launchIntent != null) {
                 launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-                if (anchorView != null) {
-                    ActivityOptions opts = ActivityOptions.makeScaleUpAnimation(anchorView, 0, 0, anchorView.getWidth(), anchorView.getHeight());
-                    context.startActivity(launchIntent, opts.toBundle());
-                } else {
-                    context.startActivity(launchIntent);
-                }
+                ActivityOptions opts = (anchorView != null)
+                        ? ActivityOptions.makeScaleUpAnimation(anchorView, 0, 0, anchorView.getWidth(), anchorView.getHeight())
+                        : ActivityOptions.makeBasic();
+                ConfigManager.applyLaunchOptions(context, opts, pkg);
+                context.startActivity(launchIntent, opts.toBundle());
             }
         } catch (Throwable t) {
             XposedBridge.log("[HyperDeX] launchAppDirectly failed: " + t);
@@ -597,15 +651,16 @@ public class DeXDockAppsView extends HorizontalScrollView {
             appIcon = pm.getApplicationIcon(ai);
         } catch (Throwable ignored) {}
 
+        ThemePalette palette = ThemePalette.resolve(context);
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(context, 12);
         root.setPadding(pad, pad, pad, pad);
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#F21E2028"));
-        bg.setCornerRadius(dp(context, 14));
-        bg.setStroke(dp(context, 1), Color.parseColor("#33FFFFFF"));
+        bg.setColor(palette.popupBg);
+        bg.setCornerRadius(dp(context, Math.min(20, palette.popupRadiusDp)));
+        bg.setStroke(dp(context, 1), palette.border);
         root.setBackground(bg);
         root.setElevation(dp(context, 16));
 
@@ -620,7 +675,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
 
         TextView tvName = new TextView(context);
         tvName.setText(appName);
-        tvName.setTextColor(Color.WHITE);
+        tvName.setTextColor(palette.textPrimary);
         tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tvName.setTypeface(null, android.graphics.Typeface.BOLD);
         tvName.setMaxLines(1);
@@ -633,19 +688,99 @@ public class DeXDockAppsView extends HorizontalScrollView {
 
         // Divider
         View divider = new View(context);
-        divider.setBackgroundColor(Color.parseColor("#26FFFFFF"));
+        divider.setBackgroundColor(palette.divider);
         LinearLayout.LayoutParams lpDiv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 1));
         lpDiv.setMargins(0, dp(context, 8), 0, dp(context, 6));
         root.addView(divider, lpDiv);
 
-        int popupWidth = dp(context, 210);
+        int popupWidth = dp(context, 236);
         final PopupWindow popup = new PopupWindow(root, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);
 
+        final Integer taskId = mRunningTaskMap.get(pkg);
+
+        // Window Launch Mode Selector (Auto | Max | Free | Size)
+        TextView tvWinLabel = new TextView(context);
+        tvWinLabel.setTextColor(palette.textSecondary);
+        tvWinLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        tvWinLabel.setPadding(dp(context, 4), dp(context, 2), dp(context, 4), dp(context, 4));
+        root.addView(tvWinLabel);
+
+        LinearLayout modeRow = new LinearLayout(context);
+        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lpModeRow = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpModeRow.bottomMargin = dp(context, 4);
+        root.addView(modeRow, lpModeRow);
+
+        Runnable refreshWindowModeUi = new Runnable() {
+            @Override
+            public void run() {
+                ConfigManager.AppWindowPref pref = ConfigManager.getAppWindowPref(context, pkg);
+                int activeMode = pref != null ? pref.mode : Constants.WINDOW_PREF_DEFAULT;
+                String suffix = (activeMode == Constants.WINDOW_PREF_SAVED_SIZE && pref != null && pref.hasBounds())
+                        ? " (" + pref.toRect().width() + "×" + pref.toRect().height() + ")"
+                        : "";
+                tvWinLabel.setText("Open as: " + ConfigManager.getWindowPrefLabel(activeMode) + suffix);
+
+                modeRow.removeAllViews();
+                String[] labels = new String[]{"Auto", "Max", "Free", "Size"};
+                int[] modes = new int[]{
+                        Constants.WINDOW_PREF_DEFAULT,
+                        Constants.WINDOW_PREF_MAXIMIZED,
+                        Constants.WINDOW_PREF_FREEFORM,
+                        Constants.WINDOW_PREF_SAVED_SIZE
+                };
+                for (int i = 0; i < modes.length; i++) {
+                    final int m = modes[i];
+                    boolean selected = (m == activeMode);
+                    TextView chip = new TextView(context);
+                    chip.setText(labels[i]);
+                    chip.setGravity(Gravity.CENTER);
+                    chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+                    chip.setTypeface(null, selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+                    chip.setTextColor(selected ? palette.onAccent : palette.textPrimary);
+                    chip.setPadding(0, dp(context, 5), 0, dp(context, 5));
+
+                    GradientDrawable chipBg = new GradientDrawable();
+                    chipBg.setColor(selected ? palette.accent : palette.cardBg);
+                    chipBg.setCornerRadius(dp(context, 7));
+                    chip.setBackground(new RippleDrawable(ColorStateList.valueOf(palette.ripple), chipBg, null));
+
+                    LinearLayout.LayoutParams lpChip = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (i > 0) lpChip.setMarginStart(dp(context, 4));
+                    chip.setOnClickListener(v -> {
+                        ConfigManager.setAppWindowMode(context, pkg, m);
+                        if (m == Constants.WINDOW_PREF_SAVED_SIZE && taskId != null && taskId > 0) {
+                            sendSaveTaskBounds(context, taskId, pkg);
+                        }
+                        this.run();
+                    });
+                    modeRow.addView(chip, lpChip);
+                }
+            }
+        };
+        refreshWindowModeUi.run();
+
+        if (taskId != null && taskId > 0) {
+            View btnSaveBounds = createMenuItem(context, "Save Current Size", palette.accentChipText);
+            btnSaveBounds.setOnClickListener(v -> {
+                ConfigManager.setAppWindowMode(context, pkg, Constants.WINDOW_PREF_SAVED_SIZE);
+                sendSaveTaskBounds(context, taskId, pkg);
+                popup.dismiss();
+            });
+            root.addView(btnSaveBounds);
+        }
+
+        View div2 = new View(context);
+        div2.setBackgroundColor(palette.divider);
+        LinearLayout.LayoutParams lpDiv2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 1));
+        lpDiv2.setMargins(0, dp(context, 4), 0, dp(context, 4));
+        root.addView(div2, lpDiv2);
+
         // Action 1: Pin / Unpin
         String pinText = isPinned ? "Unpin from Taskbar" : "Pin to Taskbar";
-        int pinIconColor = isPinned ? Color.parseColor("#FF5C5C") : Color.parseColor("#0A84FF");
+        int pinIconColor = isPinned ? Color.parseColor("#FF5C5C") : palette.accentChipText;
         View btnPin = createMenuItem(context, pinText, pinIconColor);
         btnPin.setOnClickListener(v -> {
             popup.dismiss();
@@ -662,14 +797,14 @@ public class DeXDockAppsView extends HorizontalScrollView {
         if (isPinned) {
             LinearLayout moveRow = new LinearLayout(context);
             moveRow.setOrientation(LinearLayout.HORIZONTAL);
-            View btnLeft = createMenuItem(context, "← Move Left", Color.parseColor("#D0D3DC"));
+            View btnLeft = createMenuItem(context, "← Move Left", palette.textPrimary);
             btnLeft.setOnClickListener(v -> {
                 popup.dismiss();
                 if (ConfigManager.movePinnedPackage(context, pkg, -1)) {
                     reloadApps(context);
                 }
             });
-            View btnRight = createMenuItem(context, "Move Right →", Color.parseColor("#D0D3DC"));
+            View btnRight = createMenuItem(context, "Move Right →", palette.textPrimary);
             btnRight.setOnClickListener(v -> {
                 popup.dismiss();
                 if (ConfigManager.movePinnedPackage(context, pkg, 1)) {
@@ -682,7 +817,6 @@ public class DeXDockAppsView extends HorizontalScrollView {
         }
 
         // Action 3: Close Window (if running)
-        final Integer taskId = mRunningTaskMap.get(pkg);
         if (taskId != null && taskId > 0) {
             View btnClose = createMenuItem(context, "Close App", Color.parseColor("#FF7675"));
             btnClose.setOnClickListener(v -> {
@@ -693,7 +827,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
         }
 
         // Action 4: App Info
-        View btnInfo = createMenuItem(context, "App Info", Color.parseColor("#A0A2AA"));
+        View btnInfo = createMenuItem(context, "App Info", palette.textSecondary);
         btnInfo.setOnClickListener(v -> {
             popup.dismiss();
             try {
@@ -705,16 +839,12 @@ public class DeXDockAppsView extends HorizontalScrollView {
         });
         root.addView(btnInfo);
 
-        // Measure dynamically so popup aligns flush above the taskbar icon
-        root.measure(
-                MeasureSpec.makeMeasureSpec(popupWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-        );
-        int menuHeight = root.getMeasuredHeight();
-
         int[] location = new int[2];
         anchor.getLocationOnScreen(location);
-        popup.showAtLocation(anchor, Gravity.NO_GRAVITY, location[0], Math.max(dp(context, 12), location[1] - menuHeight - dp(context, 8)));
+        int screenW = anchor.getRootView().getWidth();
+        int xOffset = Math.max(dp(context, 12), Math.min(location[0], Math.max(dp(context, 12), screenW - popupWidth - dp(context, 12))));
+        int yOffset = dp(context, ConfigManager.getTaskbarHeight(context) + Math.max(0, ConfigManager.getTaskbarBottomOffset(context)) + 8);
+        popup.showAtLocation(anchor, Gravity.BOTTOM | Gravity.START, xOffset, yOffset);
 
         root.setAlpha(0f);
         root.setScaleX(0.92f);
@@ -728,6 +858,17 @@ public class DeXDockAppsView extends HorizontalScrollView {
                 .setDuration(200)
                 .setInterpolator(new PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f))
                 .start();
+    }
+
+    private void sendSaveTaskBounds(Context context, int taskId, String pkg) {
+        try {
+            Intent intent = new Intent(Constants.ACTION_NAV_TRIGGER);
+            intent.setPackage(Constants.PKG_SYSTEMUI);
+            intent.putExtra(Constants.EXTRA_NAV_ACTION, "save_task_bounds");
+            intent.putExtra("task_id", taskId);
+            intent.putExtra("pkg", pkg);
+            context.sendBroadcast(intent);
+        } catch (Throwable ignored) {}
     }
 
     private View createMenuItem(Context context, String label, int textColor) {

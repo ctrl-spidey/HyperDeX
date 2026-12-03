@@ -180,7 +180,7 @@ final class DesktopShortcutLayer extends FrameLayout {
         final int visibility;
         int col, row;
         float downX, downY, startX, startY;
-        boolean armed, dragging, moved;
+        boolean armed, dragging, moved, removing;
         final Runnable arm = () -> {
             armed = true;
             getParent().requestDisallowInterceptTouchEvent(true);
@@ -195,6 +195,7 @@ final class DesktopShortcutLayer extends FrameLayout {
             key = Long.toString(id);
             setContentDescription(source.getContentDescription());
             setClickable(true);
+            setLongClickable(true);
         }
 
         void place() {
@@ -220,7 +221,7 @@ final class DesktopShortcutLayer extends FrameLayout {
         }
 
         @Override protected void onDraw(Canvas canvas) {
-            if (!moved && !dragging) return;
+            if (!moved && !dragging && !removing) return;
             canvas.save();
             canvas.scale(page.getScaleX(), page.getScaleY());
             source.draw(canvas);
@@ -242,6 +243,68 @@ final class DesktopShortcutLayer extends FrameLayout {
                 }
             }
             return source.performClick();
+        }
+
+        @Override public boolean performLongClick() {
+            float density = getResources().getDisplayMetrics().density;
+            android.widget.TextView action = new android.widget.TextView(getContext());
+            action.setText("Remove from Home screen");
+            action.setTextColor(0xFFF3F5F4);
+            action.setTextSize(14);
+            action.setGravity(Gravity.CENTER_VERTICAL);
+            action.setMinHeight(Math.round(48 * density));
+            action.setPadding(Math.round(16 * density), 0, Math.round(16 * density), 0);
+            android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
+            surface.setColor(0xFF202826);
+            surface.setCornerRadius(12 * density);
+            surface.setStroke(Math.round(density), 0xFF495653);
+            android.widget.PopupWindow menu = new android.widget.PopupWindow(action,
+                    LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true);
+            menu.setBackgroundDrawable(surface);
+            menu.setOutsideTouchable(true);
+            menu.setElevation(8 * density);
+            action.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x33FFFFFF), null,
+                    surface.getConstantState().newDrawable()));
+            action.setOnClickListener(view -> {
+                menu.dismiss();
+                if (removing || source.getParent() != page || source.getTag() != info) return;
+                removing = true;
+                source.setVisibility(INVISIBLE);
+                invalidate();
+                animate().alpha(0f).scaleX(.65f).scaleY(.65f).setDuration(210)
+                        .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                        .withEndAction(this::finishRemoval).start();
+            });
+            menu.showAsDropDown(this, 0, -Math.round(8 * density), Gravity.START);
+            return true;
+        }
+
+        private void finishRemoval() {
+            try {
+                if (!isAttachedToWindow() || source.getParent() != page || source.getTag() != info) return;
+                Object launcher = getContext();
+                while (launcher instanceof android.content.ContextWrapper
+                        && !(launcher instanceof android.app.Activity)) {
+                    launcher = ((android.content.ContextWrapper)launcher).getBaseContext();
+                }
+                Class<?> shortcutInfo = XposedHelpers.findClass(
+                        "com.miui.home.launcher.ShortcutInfo", info.getClass().getClassLoader());
+                XposedHelpers.callMethod(launcher, "removeShortcutIcon",
+                        new Class<?>[]{shortcutInfo, boolean.class}, info, true);
+                positions.edit().remove(key).apply();
+                page.requestLayout();
+            } catch (RuntimeException | LinkageError | XposedHelpers.ClassNotFoundError error) {
+                android.widget.Toast.makeText(getContext(), "Could not remove this shortcut",
+                        android.widget.Toast.LENGTH_SHORT).show();
+            } finally {
+                removing = false;
+                setAlpha(1f);
+                setScaleX(1f);
+                setScaleY(1f);
+                if (source.getParent() == page) source.setVisibility(moved ? INVISIBLE : visibility);
+                invalidate();
+            }
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
@@ -286,7 +349,7 @@ final class DesktopShortcutLayer extends FrameLayout {
                                     || cy >= py + child.getHeight() * page.getScaleY();
                         }
                         if (vacant) positions.edit().putLong(key, ((long)x << 32) | y).apply();
-                    } else if (armed) source.performLongClick();
+                    } else if (armed) performLongClick();
                     else if (Math.hypot(dx, dy) <= ViewConfiguration.get(getContext()).getScaledTouchSlop()) performClick();
                     // fall through to gesture cleanup
                 case MotionEvent.ACTION_CANCEL:
