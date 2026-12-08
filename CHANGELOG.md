@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.29
+
+- Added POCO Launcher (`com.mi.android.globallauncher`) support across Xposed scope, launcher hooks, SystemUI/caption broadcasts, and the Device Compatibility checker (fixes POCO Pad / POCO Pad X1 detection).
+- Improved the Device Compatibility checker to show the detected launcher package/version and default Home package in the compatibility report.
+
 ## v1.1.28
 
 - Added per-app unread notification badges on taskbar dock icons and left/right swipe-to-clear in the Notifications popup.

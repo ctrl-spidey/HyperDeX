@@ -21,6 +21,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.google.android.material.button.MaterialButton;
+import com.spiderman4u.hyperdex.config.Constants;
 import com.spiderman4u.hyperdex.services.DeXNotificationListener;
 
 import java.util.concurrent.TimeUnit;
@@ -53,8 +54,21 @@ public final class CompatibilityActivity extends Activity {
         render();
     }
 
+    private static final class LauncherInfo {
+        final String packageName;
+        final String label;
+        final String version;
+
+        LauncherInfo(String packageName, String label, String version) {
+            this.packageName = packageName;
+            this.label = label;
+            this.version = version;
+        }
+    }
+
     private void render() {
-        String launcher = launcherVersion();
+        LauncherInfo launcher = detectLauncher();
+        String defaultHome = defaultHomePackage();
         String mode = Settings.System.getString(getContentResolver(), "miui_dkt_mode");
         boolean workstationOn = "1".equals(mode);
         String workstation = workstationOn ? "On" : mode == null ? "Availability unknown" : "Off";
@@ -82,15 +96,20 @@ public final class CompatibilityActivity extends Activity {
         if (wide) checks.setMarginStart(dp(16));
         columns.addView(cards, checks);
         LinearLayout summary = card(overview);
-        label(summary, launcher == null ? "Xiaomi Launcher unavailable"
+        label(summary, launcher == null ? "Xiaomi / POCO Launcher unavailable"
                 : workstationOn && writeAccess ? "Verify module setup" : "Setup needed",
                 23, workstationOn && writeAccess && launcher != null ? MINT : AMBER, true);
-        label(summary, launcher == null ? "This build of HyperDeX requires Xiaomi Launcher."
+        label(summary, launcher == null
+                ? "Requires Xiaomi System Launcher or POCO Launcher."
+                        + (defaultHome != null ? " (Home: " + defaultHome + ")" : "")
                 : !workstationOn ? "Enable Workstation Mode in device settings to use Classic DeX."
                 : !writeAccess ? "Grant system settings access to enable the desktop controls."
-                : "Open your hook manager and confirm System Launcher and System UI are selected.", 15, MUTED, false);
+                : "Open your hook manager and confirm " + launcher.label + " (" + launcher.packageName + ") and System UI are selected.",
+                15, MUTED, false);
         boolean canEnable = "0".equals(mode) && launcher != null && writeAccess
                 && getPackageManager().hasSystemFeature("android.software.freeform_window_management");
+        row("Launcher", launcher != null ? launcher.label + " (" + launcher.version + ")"
+                : (defaultHome != null ? "Unsupported (" + defaultHome + ")" : "Not found"), null, null);
         row("Workstation Mode", workstation, workstationOn ? null : canEnable ? "Enable" : "Open settings", () -> {
             if (canEnable) {
                 instructions("Enable Workstation Mode?", "Ask HyperOS to switch to its desktop layout. Firmware support is required.",
@@ -129,7 +148,8 @@ public final class CompatibilityActivity extends Activity {
         button(summary, "Copy compatibility report", () -> {
             String report = "HyperDeX compatibility\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
                     + "\nAndroid: " + Build.VERSION.RELEASE + "\nBuild: " + Build.DISPLAY
-                    + "\nXiaomi Launcher: " + (launcher == null ? "Unavailable" : launcher)
+                    + "\nLauncher: " + (launcher == null ? "Unavailable" : launcher.label + " (" + launcher.packageName + " " + launcher.version + ")")
+                    + "\nDefault Home: " + (defaultHome == null ? "Unknown" : defaultHome)
                     + "\nWorkstation Mode: " + workstation + "\nRoot: " + rootStatus
                     + "\nSystem settings access: " + (writeAccess ? "Granted" : "Missing")
                     + "\nNotifications: " + (notifications ? "Granted" : "Off")
@@ -139,12 +159,30 @@ public final class CompatibilityActivity extends Activity {
         });
     }
 
-    private String launcherVersion() {
-        try {
-            return getPackageManager().getPackageInfo("com.miui.home", 0).versionName;
-        } catch (PackageManager.NameNotFoundException ignored) {
-            return null;
+    private LauncherInfo detectLauncher() {
+        String activeHome = defaultHomePackage();
+        String[] candidates = Constants.PKG_POCO_LAUNCHER.equals(activeHome)
+                ? new String[]{Constants.PKG_POCO_LAUNCHER, Constants.PKG_LAUNCHER}
+                : new String[]{Constants.PKG_LAUNCHER, Constants.PKG_POCO_LAUNCHER};
+        for (String pkg : candidates) {
+            try {
+                String ver = getPackageManager().getPackageInfo(pkg, 0).versionName;
+                String label = Constants.PKG_POCO_LAUNCHER.equals(pkg) ? "POCO Launcher" : "System Launcher";
+                return new LauncherInfo(pkg, label, ver != null ? ver : "installed");
+            } catch (PackageManager.NameNotFoundException ignored) {}
         }
+        return null;
+    }
+
+    private String defaultHomePackage() {
+        try {
+            Intent homeIntent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY);
+            if (ri != null && ri.activityInfo != null) {
+                return ri.activityInfo.packageName;
+            }
+        } catch (Throwable ignored) {}
+        return null;
     }
 
     private void checkRoot() {

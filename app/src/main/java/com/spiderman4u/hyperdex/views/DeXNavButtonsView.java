@@ -14,6 +14,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
+import com.spiderman4u.hyperdex.HyperDeXHook;
 import com.spiderman4u.hyperdex.R;
 import com.spiderman4u.hyperdex.config.ConfigManager;
 import com.spiderman4u.hyperdex.config.ThemePalette;
@@ -198,16 +199,20 @@ public class DeXNavButtonsView extends LinearLayout {
             ctx = ((android.content.ContextWrapper) ctx).getBaseContext();
         }
         try {
-            Class<?> appClass = Class.forName("com.miui.home.launcher.Application");
-            Method getLauncherMethod = appClass.getMethod("getLauncher");
-            Object launcher = getLauncherMethod.invoke(null);
-            if (launcher != null) return launcher;
+            Class<?> appClass = HyperDeXHook.findLauncherClass(context.getClassLoader(), "com.miui.home.launcher.Application");
+            if (appClass != null) {
+                Method getLauncherMethod = appClass.getMethod("getLauncher");
+                Object launcher = getLauncherMethod.invoke(null);
+                if (launcher != null) return launcher;
+            }
         } catch (Throwable ignored) {}
         try {
-            Class<?> lasCls = Class.forName("com.miui.home.launcher.LauncherAppState");
-            Object appState = lasCls.getMethod("getInstance").invoke(null);
-            if (appState != null) {
-                return appState.getClass().getMethod("getLauncher").invoke(appState);
+            Class<?> lasCls = HyperDeXHook.findLauncherClass(context.getClassLoader(), "com.miui.home.launcher.LauncherAppState");
+            if (lasCls != null) {
+                Object appState = lasCls.getMethod("getInstance").invoke(null);
+                if (appState != null) {
+                    return appState.getClass().getMethod("getLauncher").invoke(appState);
+                }
             }
         } catch (Throwable ignored) {}
         return null;

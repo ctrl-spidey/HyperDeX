@@ -10,6 +10,8 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import com.spiderman4u.hyperdex.HyperDeXHook;
+
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 
@@ -288,8 +290,9 @@ final class DesktopShortcutLayer extends FrameLayout {
                         && !(launcher instanceof android.app.Activity)) {
                     launcher = ((android.content.ContextWrapper)launcher).getBaseContext();
                 }
-                Class<?> shortcutInfo = XposedHelpers.findClass(
-                        "com.miui.home.launcher.ShortcutInfo", info.getClass().getClassLoader());
+                Class<?> shortcutInfo = HyperDeXHook.findLauncherClass(
+                        info.getClass().getClassLoader(), "com.miui.home.launcher.ShortcutInfo");
+                if (shortcutInfo == null) throw new IllegalStateException("ShortcutInfo class not found");
                 XposedHelpers.callMethod(launcher, "removeShortcutIcon",
                         new Class<?>[]{shortcutInfo, boolean.class}, info, true);
                 positions.edit().remove(key).apply();

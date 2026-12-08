@@ -34,6 +34,7 @@ import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
+import com.spiderman4u.hyperdex.HyperDeXHook;
 import com.spiderman4u.hyperdex.R;
 import com.spiderman4u.hyperdex.config.ConfigManager;
 import com.spiderman4u.hyperdex.config.Constants;
@@ -182,7 +183,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
                         }
                         if (comp != null) {
                             String pkg = comp.getPackageName();
-                            if (!pkg.equals("com.miui.home") && !pkg.contains("systemui") && !pkg.equals("android") && !pkg.equals(Constants.PACKAGE_NAME)) {
+                            if (!Constants.isLauncherPackage(pkg) && !pkg.contains("systemui") && !pkg.equals("android") && !pkg.equals(Constants.PACKAGE_NAME)) {
                                 int taskId = XposedHelpers.getIntField(task, "taskId");
                                 boolean isFocused = false;
                                 boolean isVisible = false;
@@ -221,7 +222,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
                             }
                             if (comp != null) {
                                 String pkg = comp.getPackageName();
-                                if (!pkg.equals("com.miui.home") && !pkg.contains("systemui") && !pkg.equals("android")) {
+                                if (!Constants.isLauncherPackage(pkg) && !pkg.contains("systemui") && !pkg.equals("android")) {
                                     int taskId = XposedHelpers.getIntField(info, "taskId");
                                     if (!newMap.containsKey(pkg)) {
                                         newMap.put(pkg, taskId);
@@ -363,7 +364,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
                 if (items != null) {
                     for (Object item : items) {
                         String pkg = extractPackageFromItem(item);
-                        if (pkg != null && !defaults.contains(pkg) && !pkg.equals("com.miui.home") && !pkg.contains("systemui")) {
+                        if (pkg != null && !defaults.contains(pkg) && !Constants.isLauncherPackage(pkg) && !pkg.contains("systemui")) {
                             if (pm.getLaunchIntentForPackage(pkg) != null) {
                                 defaults.add(pkg);
                             }
@@ -380,7 +381,7 @@ public class DeXDockAppsView extends HorizontalScrollView {
                 List<ResolveInfo> launchables = pm.queryIntentActivities(mainIntent, 0);
                 if (launchables != null) {
                     for (ResolveInfo ri : launchables) {
-                        if (ri.activityInfo != null && !ri.activityInfo.packageName.equals("com.miui.home")) {
+                        if (ri.activityInfo != null && !Constants.isLauncherPackage(ri.activityInfo.packageName)) {
                             String pkg = ri.activityInfo.packageName;
                             if (!defaults.contains(pkg)) {
                                 defaults.add(pkg);
@@ -559,9 +560,9 @@ public class DeXDockAppsView extends HorizontalScrollView {
     public static void hideTaskDirectly(Context context, int taskId) {
         if (context == null || taskId <= 0) return;
         try {
-            Class<?> wrapperCls = XposedHelpers.findClassIfExists(
-                    "com.miui.home.launcher.laptop.LaptopSmallWindowProxyWrapper",
-                    context.getClassLoader()
+            Class<?> wrapperCls = HyperDeXHook.findLauncherClass(
+                    context.getClassLoader(),
+                    "com.miui.home.launcher.laptop.LaptopSmallWindowProxyWrapper"
             );
             if (wrapperCls != null) {
                 Object wrapper = XposedHelpers.callStaticMethod(wrapperCls, "getInstance");
@@ -579,9 +580,9 @@ public class DeXDockAppsView extends HorizontalScrollView {
 
         // 1. Un-hide if eluded by workstation manager
         try {
-            Class<?> wrapperCls = XposedHelpers.findClassIfExists(
-                    "com.miui.home.launcher.laptop.LaptopSmallWindowProxyWrapper",
-                    context.getClassLoader()
+            Class<?> wrapperCls = HyperDeXHook.findLauncherClass(
+                    context.getClassLoader(),
+                    "com.miui.home.launcher.laptop.LaptopSmallWindowProxyWrapper"
             );
             if (wrapperCls != null) {
                 Object wrapper = XposedHelpers.callStaticMethod(wrapperCls, "getInstance");

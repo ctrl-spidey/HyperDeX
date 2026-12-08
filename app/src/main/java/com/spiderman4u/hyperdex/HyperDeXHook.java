@@ -8,6 +8,7 @@ import com.spiderman4u.hyperdex.hooks.WindowCaptionHook;
 import de.robv.android.xposed.IXposedHookInitPackageResources;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XposedBridge;
+import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_InitPackageResources;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
@@ -19,7 +20,8 @@ public class HyperDeXHook implements IXposedHookLoadPackage, IXposedHookInitPack
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
         if (lpparam == null || lpparam.packageName == null) return;
 
-        if (Constants.PKG_LAUNCHER.equals(lpparam.packageName)) {
+        if (Constants.isLauncherPackage(lpparam.packageName)) {
+            Constants.setActiveLauncherPackage(lpparam.packageName);
             XposedBridge.log(TAG + "Hooking HyperOS Launcher: " + lpparam.packageName);
             try {
                 LauncherDockHook.init(lpparam);
@@ -44,5 +46,17 @@ public class HyperDeXHook implements IXposedHookLoadPackage, IXposedHookInitPack
     @Override
     public void handleInitPackageResources(XC_InitPackageResources.InitPackageResourcesParam resparam) throws Throwable {
         // Resource hooks if needed
+    }
+
+    public static Class<?> findLauncherClass(ClassLoader cl, String fullClassName) {
+        if (cl == null || fullClassName == null || fullClassName.isEmpty()) return null;
+        Class<?> cls = XposedHelpers.findClassIfExists(fullClassName, cl);
+        if (cls != null) return cls;
+        if (fullClassName.startsWith(Constants.PKG_LAUNCHER + ".")) {
+            String suffix = fullClassName.substring(Constants.PKG_LAUNCHER.length());
+            cls = XposedHelpers.findClassIfExists(Constants.PKG_POCO_LAUNCHER + suffix, cl);
+            if (cls != null) return cls;
+        }
+        return null;
     }
 }

@@ -9,6 +9,7 @@
 
     <queries>
         <package android:name="com.miui.home" />
+        <package android:name="com.mi.android.globallauncher" />
         <package android:name="org.lsposed.manager" />
         <package android:name="org.matrix.vector.manager" />
         <intent>

@@ -27,6 +27,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
+import com.spiderman4u.hyperdex.HyperDeXHook;
 import com.spiderman4u.hyperdex.R;
 import com.spiderman4u.hyperdex.config.ConfigManager;
 import com.spiderman4u.hyperdex.config.Constants;
@@ -114,7 +115,7 @@ public class LauncherDockHook {
 
     private static void hookHotSeats(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            Class<?> hotSeatsCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.hotseats.HotSeats", lpparam.classLoader);
+            Class<?> hotSeatsCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.hotseats.HotSeats");
             if (hotSeatsCls == null) {
                 XposedBridge.log(TAG + "Class com.miui.home.launcher.hotseats.HotSeats not found");
                 return;
@@ -239,7 +240,7 @@ public class LauncherDockHook {
 
     private static void hookHotSeatsListContent(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            Class<?> listContentCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.hotseats.HotSeatsListContent", lpparam.classLoader);
+            Class<?> listContentCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.hotseats.HotSeatsListContent");
             if (listContentCls == null) return;
 
             XposedBridge.hookAllMethods(listContentCls, "onLayout", new XC_MethodHook() {
@@ -296,30 +297,34 @@ public class LauncherDockHook {
     }
 
     private static void hookDesktopWorkspace(XC_LoadPackage.LoadPackageParam lpparam) {
-        Class<?> cellLayout = XposedHelpers.findClassIfExists(
-                "com.miui.home.launcher.CellLayout", lpparam.classLoader);
-        Class<?> workspace = XposedHelpers.findClassIfExists(
-                "com.miui.home.launcher.Workspace", lpparam.classLoader);
+        Class<?> cellLayout = HyperDeXHook.findLauncherClass(
+                lpparam.classLoader, "com.miui.home.launcher.CellLayout");
+        Class<?> workspace = HyperDeXHook.findLauncherClass(
+                lpparam.classLoader, "com.miui.home.launcher.Workspace");
         if (cellLayout == null || workspace == null) return;
 
-        XposedHelpers.findAndHookMethod("com.miui.home.launcher.Launcher", lpparam.classLoader, "dispatchTouchEvent", android.view.MotionEvent.class, new XC_MethodHook() {
-            @Override protected void beforeHookedMethod(MethodHookParam param) {
-                if (shortcutLayers.isEmpty()) return;
-                android.view.MotionEvent event = (android.view.MotionEvent)param.args[0];
-                if (event.getActionMasked() == 0 && (sAllAppsOverlayExpanded ||
-                        Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isFolderShowing"))
-                        || Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isInEditing"))
-                        || Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isInShortcutMenuState"))
-                        || Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isInAllAppState")))) return;
-                for (DesktopShortcutLayer layer : shortcutLayers.values()) {
-                    if (layer.isShown() && layer.getRootView() == ((android.app.Activity)param.thisObject).getWindow().getDecorView()
-                            && layer.routeShortcutTouch((android.view.MotionEvent)param.args[0])) {
-                        param.setResult(true);
-                        return;
+        Class<?> launcherCls = HyperDeXHook.findLauncherClass(
+                lpparam.classLoader, "com.miui.home.launcher.Launcher");
+        if (launcherCls != null) {
+            XposedHelpers.findAndHookMethod(launcherCls, "dispatchTouchEvent", android.view.MotionEvent.class, new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (shortcutLayers.isEmpty()) return;
+                    android.view.MotionEvent event = (android.view.MotionEvent)param.args[0];
+                    if (event.getActionMasked() == 0 && (sAllAppsOverlayExpanded ||
+                            Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isFolderShowing"))
+                            || Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isInEditing"))
+                            || Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isInShortcutMenuState"))
+                            || Boolean.TRUE.equals(XposedHelpers.callMethod(param.thisObject, "isInAllAppState")))) return;
+                    for (DesktopShortcutLayer layer : shortcutLayers.values()) {
+                        if (layer.isShown() && layer.getRootView() == ((android.app.Activity)param.thisObject).getWindow().getDecorView()
+                                && layer.routeShortcutTouch((android.view.MotionEvent)param.args[0])) {
+                            param.setResult(true);
+                            return;
+                        }
                     }
                 }
-            }
-        });
+            });
+        }
 
         XposedBridge.hookAllMethods(cellLayout, "findDropTargetPosition", new XC_MethodHook() {
             @Override protected void afterHookedMethod(MethodHookParam param) {
@@ -454,7 +459,7 @@ public class LauncherDockHook {
 
     private static void hookDeviceConfig(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            Class<?> devConfigCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.DeviceConfig", lpparam.classLoader);
+            Class<?> devConfigCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.DeviceConfig");
             if (devConfigCls == null) return;
 
             XposedBridge.hookAllMethods(devConfigCls, "getHotSeatsPaddingLeft", new XC_MethodHook() {
@@ -477,7 +482,7 @@ public class LauncherDockHook {
 
     private static void hookLaptopDockController(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            Class<?> dockCtrlCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.laptop.dockbar.LaptopDockController", lpparam.classLoader);
+            Class<?> dockCtrlCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.laptop.dockbar.LaptopDockController");
             if (dockCtrlCls == null) return;
 
             XposedBridge.hookAllMethods(dockCtrlCls, "showDockbar", new XC_MethodHook() {
@@ -515,7 +520,7 @@ public class LauncherDockHook {
                 }
             });
 
-            Class<?> defaultImplsCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.dock.DockController$DefaultImpls", lpparam.classLoader);
+            Class<?> defaultImplsCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.dock.DockController$DefaultImpls");
             if (defaultImplsCls != null) {
                 XposedBridge.hookAllMethods(defaultImplsCls, "updateDockWindowHeight", new XC_MethodHook() {
                     @Override
@@ -533,7 +538,7 @@ public class LauncherDockHook {
 
     private static void hookLaptopModeController(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            Class<?> ctrlCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.laptop.LaptopModeController", lpparam.classLoader);
+            Class<?> ctrlCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.laptop.LaptopModeController");
             if (ctrlCls == null) return;
 
             XposedBridge.hookAllMethods(ctrlCls, "realExecuteLaptopMode", new XC_MethodHook() {
@@ -556,7 +561,7 @@ public class LauncherDockHook {
 
         for (String className : containerClasses) {
             try {
-                Class<?> cls = XposedHelpers.findClassIfExists(className, lpparam.classLoader);
+                Class<?> cls = HyperDeXHook.findLauncherClass(lpparam.classLoader, className);
                 if (cls == null) continue;
 
                 XposedBridge.hookAllMethods(cls, "attachHotSeats", new XC_MethodHook() {
@@ -724,9 +729,9 @@ public class LauncherDockHook {
 
     private static void hookHotSeatsLayoutManager(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            Class<?> layoutMgrCls = XposedHelpers.findClassIfExists(
-                    "com.miui.home.launcher.hotseats.HotSeatsListContentLayoutManager",
-                    lpparam.classLoader
+            Class<?> layoutMgrCls = HyperDeXHook.findLauncherClass(
+                    lpparam.classLoader,
+                    "com.miui.home.launcher.hotseats.HotSeatsListContentLayoutManager"
             );
             if (layoutMgrCls != null) {
                 XposedBridge.hookAllMethods(layoutMgrCls, "updateOffsetIfNeed", new XC_MethodHook() {
@@ -757,9 +762,9 @@ public class LauncherDockHook {
                 XposedBridge.log(TAG + "HotSeatsListContentLayoutManager hooked");
             }
 
-            Class<?> decorCls = XposedHelpers.findClassIfExists(
-                    "com.miui.home.launcher.hotseats.HotSeatsListContentLayoutManager$OffsetDecoration",
-                    lpparam.classLoader
+            Class<?> decorCls = HyperDeXHook.findLauncherClass(
+                    lpparam.classLoader,
+                    "com.miui.home.launcher.hotseats.HotSeatsListContentLayoutManager$OffsetDecoration"
             );
             if (decorCls != null) {
                 XposedBridge.hookAllMethods(decorCls, "getItemOffsets", new XC_MethodHook() {
@@ -795,7 +800,7 @@ public class LauncherDockHook {
 
         for (String className : bgClasses) {
             try {
-                Class<?> cls = XposedHelpers.findClassIfExists(className, lpparam.classLoader);
+                Class<?> cls = HyperDeXHook.findLauncherClass(lpparam.classLoader, className);
                 if (cls == null) continue;
 
                 XposedBridge.hookAllMethods(cls, "onDraw", new XC_MethodHook() {
@@ -893,7 +898,7 @@ public class LauncherDockHook {
 
     private static void hookIconContainers(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            Class<?> flexboxCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.hotseats.FlexboxItemContainer", lpparam.classLoader);
+            Class<?> flexboxCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.hotseats.FlexboxItemContainer");
             if (flexboxCls != null) {
                 XposedBridge.hookAllMethods(flexboxCls, "onAttachedToWindow", new XC_MethodHook() {
                     @Override
@@ -927,7 +932,7 @@ public class LauncherDockHook {
 
         // Hook HotSeatsListContentAdapter to resize icons and strip item backgrounds
         try {
-            Class<?> adapterCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.hotseats.HotSeatsListContentAdapter", lpparam.classLoader);
+            Class<?> adapterCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.hotseats.HotSeatsListContentAdapter");
             if (adapterCls != null) {
                 XposedBridge.hookAllMethods(adapterCls, "onBindViewHolder", new XC_MethodHook() {
                     @Override
@@ -1042,7 +1047,7 @@ public class LauncherDockHook {
 
     private static void hookCellBackground(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            Class<?> cellBgCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.CellBackground", lpparam.classLoader);
+            Class<?> cellBgCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.CellBackground");
             if (cellBgCls == null) return;
 
             XposedBridge.hookAllConstructors(cellBgCls, new XC_MethodHook() {
@@ -1437,7 +1442,7 @@ public class LauncherDockHook {
     private static void hookLauncherAppLaunchAndResume(XC_LoadPackage.LoadPackageParam lpparam) {
         // 1. Hook AllAppsController (drawer / spotlight in workstation mode)
         try {
-            Class<?> allAppsCtrl = XposedHelpers.findClassIfExists("com.miui.home.launcher.laptop.AllAppsController", lpparam.classLoader);
+            Class<?> allAppsCtrl = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.laptop.AllAppsController");
             if (allAppsCtrl != null) {
                 XposedBridge.hookAllMethods(allAppsCtrl, "updateDockWindowSizeMode", new XC_MethodHook() {
                     @Override
@@ -1528,7 +1533,7 @@ public class LauncherDockHook {
 
         // 2. Hook LaptopDockController item clicks & gestures
         try {
-            Class<?> dockCtrlCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.laptop.dockbar.LaptopDockController", lpparam.classLoader);
+            Class<?> dockCtrlCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.laptop.dockbar.LaptopDockController");
             if (dockCtrlCls != null) {
                 XposedBridge.hookAllMethods(dockCtrlCls, "onLauncherItemClicked", new XC_MethodHook() {
                     @Override
@@ -1545,8 +1550,8 @@ public class LauncherDockHook {
             }
         } catch (Throwable ignored) {}
 
-        Class<?> launcher = XposedHelpers.findClassIfExists(
-                "com.miui.home.launcher.Launcher", lpparam.classLoader);
+        Class<?> launcher = HyperDeXHook.findLauncherClass(
+                lpparam.classLoader, "com.miui.home.launcher.Launcher");
         if (launcher != null) {
             XposedBridge.hookAllMethods(launcher, "startActivity", new XC_MethodHook() {
                 @Override
@@ -1574,7 +1579,7 @@ public class LauncherDockHook {
                 XposedBridge.hookAllMethods(actCls, "startActivity", new XC_MethodHook() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        if (param.thisObject != null && param.thisObject.getClass().getName().contains("miui.home")) {
+                        if (param.thisObject != null && Constants.isLauncherClassName(param.thisObject.getClass().getName())) {
                             resetDockToBottom();
                         }
                     }
@@ -1585,7 +1590,7 @@ public class LauncherDockHook {
 
     private static void hookNormalModeDock(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            Class<?> normalDockCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.dock.DockContainerView", lpparam.classLoader);
+            Class<?> normalDockCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.dock.DockContainerView");
             if (normalDockCls != null) {
                 XposedBridge.hookAllMethods(normalDockCls, "onAttachedToWindow", new XC_MethodHook() {
                     @Override
@@ -1631,7 +1636,7 @@ public class LauncherDockHook {
         }
 
         try {
-            Class<?> dragLayerCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.dock.DockContainerView$DockDragLayer", lpparam.classLoader);
+            Class<?> dragLayerCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.dock.DockContainerView$DockDragLayer");
             if (dragLayerCls != null) {
                 XposedBridge.hookAllMethods(dragLayerCls, "onAttachedToWindow", new XC_MethodHook() {
                     @Override
@@ -1677,7 +1682,7 @@ public class LauncherDockHook {
         }
 
         try {
-            Class<?> dockWmCls = XposedHelpers.findClassIfExists("com.miui.home.launcher.dock.v3.view.DockWindowManager", lpparam.classLoader);
+            Class<?> dockWmCls = HyperDeXHook.findLauncherClass(lpparam.classLoader, "com.miui.home.launcher.dock.v3.view.DockWindowManager");
             if (dockWmCls != null) {
                 XposedBridge.hookAllMethods(dockWmCls, "createWindow", new XC_MethodHook() {
                     @Override

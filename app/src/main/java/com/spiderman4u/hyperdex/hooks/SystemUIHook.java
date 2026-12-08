@@ -344,7 +344,7 @@ public class SystemUIHook {
             if (title == null && text == null) return;
 
             Intent intent = new Intent(Constants.ACTION_NEW_NOTIFICATION);
-            intent.setPackage("com.miui.home");
+            intent.setPackage(Constants.resolveLauncherPackage(sContext));
             intent.putExtra("pkg", sbn.getPackageName());
             intent.putExtra("title", title != null ? title.toString().trim() : "");
             intent.putExtra("text", text != null ? text.toString().trim() : "");
@@ -361,7 +361,7 @@ public class SystemUIHook {
         if (sbn == null || sContext == null) return;
         try {
             Intent intent = new Intent(Constants.ACTION_REMOVE_NOTIFICATION);
-            intent.setPackage("com.miui.home");
+            intent.setPackage(Constants.resolveLauncherPackage(sContext));
             intent.putExtra("key", sbn.getKey());
             intent.putExtra("pkg", sbn.getPackageName());
             sContext.sendBroadcast(intent);
@@ -786,7 +786,7 @@ public class SystemUIHook {
         if (sContext == null) return;
         try {
             Intent intent = new Intent(Constants.ACTION_MEDIA_STATE);
-            intent.setPackage(Constants.PKG_LAUNCHER);
+            intent.setPackage(Constants.resolveLauncherPackage(sContext));
 
             MediaController mc = sActiveMediaController;
             if (mc == null) {

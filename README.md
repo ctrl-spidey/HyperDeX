@@ -1,6 +1,6 @@
 # HyperDeX
 
-Two desktop layouts for rooted Xiaomi and Redmi tablets. Keep the centered **HyperOS Workstation** dock, or switch to **Classic DeX** for a full-width taskbar, app search, and desktop window controls.
+Two desktop layouts for rooted Xiaomi, Redmi, and POCO tablets. Keep the centered **HyperOS Workstation** dock, or switch to **Classic DeX** for a full-width taskbar, app search, and desktop window controls.
 
 [Download a tagged release](https://github.com/ctrl-spidey/HyperDeX/releases/latest) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/ctrl-spidey/HyperDeX/issues)
 
@@ -49,10 +49,10 @@ Explore HyperDeX on a tablet, including the v1.1.28 desktop overlays, media cont
 
 ## Install
 
-You’ll need a rooted HyperOS tablet with working Workstation Mode, a compatible Zygisk setup, and LSPosed or Vector. HyperDeX uses Xiaomi Launcher and System UI internals, so compatibility depends on your firmware.
+You’ll need a rooted HyperOS tablet with working Workstation Mode, a compatible Zygisk setup, and LSPosed or Vector. HyperDeX uses System/POCO Launcher and System UI internals, so compatibility depends on your firmware.
 
 1. Download the **versioned ZIP** from [Releases](https://github.com/ctrl-spidey/HyperDeX/releases). Flash it through KernelSU, Magisk, or APatch. The installer bundles the companion APK.
-2. Open your Xposed manager and enable **HyperDeX**. Verify that **System Launcher** (`com.miui.home`) and **System UI** (`com.android.systemui`) are in scope.
+2. Open your Xposed manager and enable **HyperDeX**. Verify that **System Launcher** (`com.miui.home`) or **POCO Launcher** (`com.mi.android.globallauncher`), and **System UI** (`com.android.systemui`), are in scope.
 3. Reboot, enter Xiaomi’s **Workstation Mode**, then open HyperDeX and select **Use Classic DeX**. Turn that switch off to return to the stock dock.
 4. For quick switching, edit the Quick Settings shade and add the HyperDeX tile.
 

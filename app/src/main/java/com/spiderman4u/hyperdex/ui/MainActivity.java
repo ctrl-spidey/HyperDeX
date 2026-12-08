@@ -717,7 +717,7 @@ public class MainActivity extends AppCompatActivity {
                 for (ResolveInfo ri : list) {
                     if (ri.activityInfo == null) continue;
                     String pkg = ri.activityInfo.packageName;
-                    if (dedup.containsKey(pkg) || "com.miui.home".equals(pkg)) continue;
+                    if (dedup.containsKey(pkg) || Constants.isLauncherPackage(pkg)) continue;
                     String label = ri.loadLabel(pm).toString();
                     Drawable icon = ri.loadIcon(pm);
                     dedup.put(pkg, new AppEntry(pkg, label, icon));
@@ -752,7 +752,7 @@ public class MainActivity extends AppCompatActivity {
 
         new Thread(() -> {
             try {
-                Runtime.getRuntime().exec(new String[]{"su", "-c", "pkill -f com.miui.home"});
+                Runtime.getRuntime().exec(new String[]{"su", "-c", "pkill -f com.miui.home; pkill -f com.mi.android.globallauncher"});
             } catch (Throwable ignored) {}
             try {
                 Runtime.getRuntime().exec(new String[]{"su", "-c", "pkill -f com.android.systemui"});

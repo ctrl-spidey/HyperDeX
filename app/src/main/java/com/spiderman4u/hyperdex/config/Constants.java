@@ -1,12 +1,61 @@
 package com.spiderman4u.hyperdex.config;
 
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+
 public final class Constants {
     private Constants() {}
 
     public static final String PACKAGE_NAME = "com.spiderman4u.hyperdex";
     public static final String PKG_LAUNCHER = "com.miui.home";
+    public static final String PKG_POCO_LAUNCHER = "com.mi.android.globallauncher";
     public static final String PKG_SYSTEMUI = "com.android.systemui";
     public static final String PKG_ANDROID = "android";
+
+    private static volatile String sResolvedLauncherPkg = null;
+
+    public static boolean isLauncherPackage(String pkg) {
+        return PKG_LAUNCHER.equals(pkg) || PKG_POCO_LAUNCHER.equals(pkg);
+    }
+
+    public static boolean isLauncherClassName(String className) {
+        return className != null && (className.contains("miui.home") || className.contains("globallauncher"));
+    }
+
+    public static void setActiveLauncherPackage(String pkg) {
+        if (isLauncherPackage(pkg)) {
+            sResolvedLauncherPkg = pkg;
+        }
+    }
+
+    public static String resolveLauncherPackage(Context context) {
+        String cached = sResolvedLauncherPkg;
+        if (cached != null) return cached;
+        if (context == null) return PKG_LAUNCHER;
+        PackageManager pm = context.getPackageManager();
+        if (pm == null) return PKG_LAUNCHER;
+
+        try {
+            Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+            homeIntent.addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo home = pm.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY);
+            if (home != null && home.activityInfo != null && isLauncherPackage(home.activityInfo.packageName)) {
+                sResolvedLauncherPkg = home.activityInfo.packageName;
+                return sResolvedLauncherPkg;
+            }
+        } catch (Throwable ignored) {}
+
+        for (String candidate : new String[]{PKG_LAUNCHER, PKG_POCO_LAUNCHER}) {
+            try {
+                pm.getPackageInfo(candidate, 0);
+                sResolvedLauncherPkg = candidate;
+                return candidate;
+            } catch (Throwable ignored) {}
+        }
+        return PKG_LAUNCHER;
+    }
 
     public static final String PREF_FILE = "hyperdex_prefs";
     public static final String PREF_DEX_MODE_ENABLED = "pref_dex_mode_enabled";
@@ -71,5 +120,5 @@ public final class Constants {
 
     // Developer Branding
     public static final String DEVELOPER_TAG = "@spideyHyperOS";
-    public static final String APP_VERSION_NAME = "1.1.28";
+    public static final String APP_VERSION_NAME = "1.1.29";
 }

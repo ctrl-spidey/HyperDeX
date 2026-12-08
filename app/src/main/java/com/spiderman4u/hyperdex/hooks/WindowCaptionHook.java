@@ -1107,7 +1107,7 @@ public class WindowCaptionHook {
             }
         }
         Intent hideIntent = new Intent(com.spiderman4u.hyperdex.config.Constants.ACTION_HIDE_TASK);
-        hideIntent.setPackage(com.spiderman4u.hyperdex.config.Constants.PKG_LAUNCHER);
+        hideIntent.setPackage(com.spiderman4u.hyperdex.config.Constants.resolveLauncherPackage(context));
         hideIntent.putExtra("task_id", taskId);
         context.sendBroadcast(hideIntent);
     }
